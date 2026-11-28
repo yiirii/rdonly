@@ -5,41 +5,66 @@ import type { BaseRecord, FileStore, RecordStore } from '../src/storage/types'
 const SAFE = /^[a-zA-Z0-9_-]+$/
 const check = (kind: string, v: string) => { if (!SAFE.test(v)) throw new Error(`Invalid ${kind}: ${v}`) }
 
-/** Records as one JSON file per collection (atomic temp+rename); books as files. */
+/** Records as a snapshot + change log per collection; books as files. */
 export function createDiskStorage(root: string): { records: RecordStore; files: Omit<FileStore, 'getBlob'>; idle(): Promise<void>; filePath(id: string): Promise<string | undefined> } {
   const recDir = join(root, 'records')
   const bookDir = join(root, 'books')
   const cache = new Map<string, Promise<Map<string, BaseRecord>>>()
   const queue = new Map<string, Promise<void>>()
 
+  /**
+   * Each collection is a snapshot (`{col}.json`) plus a log of changes since (`{col}.log`, one JSON record per line).
+   * A save appends one line, so it costs the same however big the library is. Now and then the log is folded
+   * into a fresh snapshot (temp + rename). A half-written last line (power cut) is skipped on load.
+   */
+  const logLines = new Map<string, number>()
+  const COMPACT_LINES = 200, COMPACT_BYTES = 8 * 1024 * 1024
+  const logBytes = new Map<string, number>()
+  /** The log ends mid-line (a power cut during a save): the next change starts on a fresh line. */
+  const torn = new Set<string>()
   const load = (col: string) => {
     check('collection', col)
     if (!cache.has(col)) cache.set(col, (async () => {
+      const m = new Map<string, BaseRecord>()
       try {
-        const arr = JSON.parse(await fs.readFile(join(recDir, `${col}.json`), 'utf8')) as BaseRecord[]
-        return new Map(arr.map((r) => [r.id, r]))
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === 'ENOENT') return new Map()
-        throw e
-      }
+        for (const r of JSON.parse(await fs.readFile(join(recDir, `${col}.json`), 'utf8')) as BaseRecord[]) m.set(r.id, r)
+      } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e }
+      try {
+        const text = await fs.readFile(join(recDir, `${col}.log`), 'utf8')
+        let n = 0
+        for (const line of text.split('\n')) {
+          if (!line) continue
+          try { const r = JSON.parse(line) as BaseRecord; if (r && typeof r.id === 'string') { m.set(r.id, r); n++ } } catch { /* torn last line */ }
+        }
+        logLines.set(col, n); logBytes.set(col, Buffer.byteLength(text))
+        if (text && !text.endsWith('\n')) torn.add(col)
+      } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e }
+      return m
     })())
     return cache.get(col)!
   }
-  /** Read-modify-write on a copy, one at a time per collection; the cache changes only after the disk write succeeds. */
-  const mutate = (col: string, change: (m: Map<string, BaseRecord>) => void) => {
+  const atomicWrite = async (file: string, data: string) => {
+    try { await fs.writeFile(`${file}.tmp`, data); await fs.rename(`${file}.tmp`, file) } catch (e) {
+      await fs.rm(`${file}.tmp`, { force: true, recursive: true }).catch(() => {}); throw e
+    }
+  }
+  async function compact(col: string, m: Map<string, BaseRecord>) {
+    await atomicWrite(join(recDir, `${col}.json`), JSON.stringify([...m.values()]))
+    // If this fails the old log just replays onto the new snapshot again: same result.
+    await atomicWrite(join(recDir, `${col}.log`), '').catch(() => {})
+    logLines.set(col, 0); logBytes.set(col, 0); torn.delete(col)
+  }
+  /** One change at a time per collection; the in-memory copy changes only after the line is on disk. */
+  const mutate = (col: string, make: (m: Map<string, BaseRecord>) => BaseRecord) => {
     const next = (queue.get(col) ?? Promise.resolve()).then(async () => {
-      const copy = new Map(await load(col))
-      change(copy)
+      const m = await load(col)
+      const rec = make(m)
       await fs.mkdir(recDir, { recursive: true })
-      const file = join(recDir, `${col}.json`)
-      try {
-        await fs.writeFile(`${file}.tmp`, JSON.stringify([...copy.values()]))
-        await fs.rename(`${file}.tmp`, file)
-      } catch (e) {
-        await fs.rm(`${file}.tmp`, { force: true, recursive: true }).catch(() => {})
-        throw e
-      }
-      cache.set(col, Promise.resolve(copy))
+      const line = `${torn.has(col) ? '\n' : ''}${JSON.stringify(rec)}\n`
+      await fs.appendFile(join(recDir, `${col}.log`), line)
+      m.set(rec.id, rec); torn.delete(col)
+      logLines.set(col, (logLines.get(col) ?? 0) + 1); logBytes.set(col, (logBytes.get(col) ?? 0) + Buffer.byteLength(line))
+      if ((logLines.get(col) ?? 0) >= COMPACT_LINES || (logBytes.get(col) ?? 0) >= COMPACT_BYTES) await compact(col, m).catch(() => {})
     })
     queue.set(col, next.catch(() => {}))
     return next
@@ -47,12 +72,12 @@ export function createDiskStorage(root: string): { records: RecordStore; files: 
 
   const records: RecordStore = {
     async get(col, id) { return (await load(col)).get(id) as never },
-    async put(col, rec) { await mutate(col, (m) => m.set(rec.id, rec)) },
+    async put(col, rec) { await mutate(col, () => rec) },
     async list(col, o) { return [...(await load(col)).values()].filter((r) => o?.includeDeleted || !r.deleted) as never },
     async remove(col, id) {
       await mutate(col, (m) => {
         const prev = m.get(id)
-        m.set(id, { ...(prev ?? { id }), id, deleted: true, updatedAt: Math.max(Date.now(), (prev?.updatedAt ?? 0) + 1) })
+        return { ...(prev ?? { id }), id, deleted: true, updatedAt: Math.max(Date.now(), (prev?.updatedAt ?? 0) + 1) } as BaseRecord
       })
     },
   }

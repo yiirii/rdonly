@@ -493,3 +493,7 @@ button.book[data-missing] .book-cover > img, button.book[data-missing] .book-cov
   button.book:not(.series):hover .book-cover { transform: translateY(-5px) rotate(-1.2deg); }
   button.book:not(.series):active .book-cover { transform: translateY(-2px) rotate(-.6deg); transition-duration: 90ms; }
 }
+
+/* Import progress: a thin flat bar along the bottom of the Import button */
+[data-testid="import-button"] { position: relative; overflow: hidden; font-variant-numeric: tabular-nums; }
+.import-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #0f1420; opacity: .35; transform-origin: left center; transition: transform 300ms ease-out; }

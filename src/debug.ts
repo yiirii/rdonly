@@ -5,6 +5,7 @@ import { detectFormat } from './core/formats'
 import { createOpfsFileStore, getFileStore } from './storage/files'
 import { getRecordStore } from './storage/select'
 import { libraryStore } from './state/library'
+import { importTimings } from './library/importBooks'
 import { settingsStore } from './state/settings'
 import { setSyncBackend, syncStore } from './state/sync'
 import { fakeBackend } from './sync/fakeBackend'
@@ -13,5 +14,5 @@ import { fakeBackend } from './sync/fakeBackend'
 if ((window as unknown as { cloudAuth?: unknown }).cloudAuth) setSyncBackend(async () => fakeBackend())
 ;(window as unknown as { __rdonly: unknown }).__rdonly = {
   extractMeta, makeThumb, detectFormat, createOpfsFileStore, records: getRecordStore, files: getFileStore, library: libraryStore, settings: () => settingsStore, sync: () => syncStore,
-  fakeSyncReady: true,
+  fakeSyncReady: true, importTimings,
 }

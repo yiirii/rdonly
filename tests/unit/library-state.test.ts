@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { createLibraryStore } from '../../src/state/library'
 import { fixture } from './fixtures'
 import { memFiles, memRecords } from './fakes'
@@ -92,5 +92,43 @@ describe('library load', () => {
     expect(files.hasCalls).toBe(0)
     expect(s.getState().missing.size).toBe(29)
     expect(s.getState().missing.has('b3')).toBe(false)
+  })
+})
+
+describe('import progress', () => {
+  it('books show up while the rest of the batch is still importing, with a running count', async () => {
+    const { createLibraryStore } = await import('../../src/state/library')
+    const { memRecords, memFiles } = await import('./fakes')
+    const files = memFiles(); let gate!: () => void; const held = new Promise<void>((r) => (gate = r))
+    let puts = 0
+    const slow = { ...files, async put(...a: Parameters<typeof files.put>) { if (++puts >= 3) await held; return files.put(...a) } }
+    const s = createLibraryStore({ records: memRecords(), files: slow, thumb: async () => undefined })
+    const mk = (fx: string, name = fx) => new File([fixture(fx) as unknown as BlobPart], name)
+    const done = s.getState().import([mk('novel.epub'), mk('plain.cbz'), mk('bare.epub'), mk('manga.cbz')])
+    await vi.waitFor(() => expect(s.getState().all.length).toBeGreaterThanOrEqual(2), { timeout: 3000 })
+    expect(s.getState().importing).toMatchObject({ total: 4 })
+    expect(s.getState().importing!.done).toBeGreaterThanOrEqual(2)
+    gate(); await done
+    expect(s.getState().all).toHaveLength(4)
+    expect(s.getState().importing).toBeNull()
+  })
+})
+
+describe('reloading the library', () => {
+  it('keeps the same objects for books that didn\'t change, so their covers don\'t redraw', async () => {
+    const { createLibraryStore } = await import('../../src/state/library')
+    const { memRecords, memFiles } = await import('./fakes')
+    const base = memRecords()
+    // Like the desktop bridge: every read hands back fresh copies.
+    const records = { ...base, list: async (c: string, o?: { includeDeleted?: boolean }) => (await base.list(c, o)).map((r) => ({ ...r })) } as typeof base
+    for (let i = 0; i < 3; i++) await records.put('books', { id: `b${i}`, updatedAt: 1, title: `B${i}`, format: 'epub', tag: 'novel', fileName: 'x', fileSize: 1, addedAt: i } as never)
+    const s = createLibraryStore({ records, files: memFiles() })
+    await s.getState().load(); const first = s.getState().all
+    await records.put('books', { id: 'b1', updatedAt: 2, title: 'B1 edited', format: 'epub', tag: 'novel', fileName: 'x', fileSize: 1, addedAt: 1 } as never)
+    await s.getState().load(); const second = s.getState().all
+    const by = (a: typeof first, id: string) => a.find((b) => b.id === id)
+    expect(by(second, 'b0')).toBe(by(first, 'b0'))
+    expect(by(second, 'b1')).not.toBe(by(first, 'b1'))
+    expect(by(second, 'b1')!.title).toBe('B1 edited')
   })
 })

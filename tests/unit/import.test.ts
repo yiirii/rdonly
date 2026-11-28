@@ -84,14 +84,15 @@ describe('importFiles', () => {
     expect(res[0].message).toMatch(/read/i)
   })
 
-  it('reads each file only when it is its turn', async () => {
+  it('reads a file only when there is room: never more than two books in memory', async () => {
     const order: string[] = []
     const item = (n: string) => ({ name: n, read: async () => { order.push(`read ${n}`); return fixture(n) } })
     const recs = memRecords()
     const origPut = recs.put
-    recs.put = async (c, r) => { order.push(`saved ${(r as { fileName?: string }).fileName}`); return origPut(c, r) }
-    await importFiles([item('novel.epub'), item('manga.cbz')], { ...deps(), records: recs })
-    expect(order).toEqual(['read novel.epub', 'saved novel.epub', 'read manga.cbz', 'saved manga.cbz'])
+    recs.put = async (c, r) => { if (c === 'books') order.push(`saved ${(r as { fileName?: string }).fileName}`); return origPut(c, r) }
+    await importFiles([item('novel.epub'), item('manga.cbz'), item('plain.cbz')], { ...deps(), records: recs })
+    const third = order.indexOf('read plain.cbz')
+    expect(third).toBeGreaterThan(Math.min(order.indexOf('saved novel.epub'), order.indexOf('saved manga.cbz')))
   })
 
   it('turns an unexpected storage failure into an error result', async () => {
@@ -108,5 +109,26 @@ describe('importFiles', () => {
     const b = (await records.get<BookRecord>('books', a.bookId!))!
     expect(b.deleted).toBeUndefined()
     expect(b.updatedAt).toBeGreaterThan(90_000)
+  })
+})
+
+describe('importFiles: speed and progress', () => {
+  const slowRead = (name: string, fx: string, log: string[], ms = 15) => ({ name, read: async () => { log.push(`start ${name}`); await new Promise((r) => setTimeout(r, ms)); log.push(`end ${name}`); return fixture(fx) } })
+  it('works on two books at once, keeps the results in order, and reports each as it finishes', async () => {
+    const log: string[] = [], progress: string[] = []
+    let inFlight = 0, most = 0
+    const files2 = { ...files, async put(...a: Parameters<typeof files.put>) { inFlight++; most = Math.max(most, inFlight); await new Promise((r) => setTimeout(r, 10)); inFlight--; return files.put(...a) } }
+    const res = await importFiles([slowRead('a.epub', 'novel.epub', log), slowRead('b.cbz', 'plain.cbz', log), slowRead('c.epub', 'bare.epub', log), slowRead('d.cbz', 'manga.cbz', log)],
+      { ...deps(), files: files2, onProgress: (done, total, r) => progress.push(`${done}/${total} ${r.fileName}`) })
+    expect(res.map((r) => r.fileName)).toEqual(['a.epub', 'b.cbz', 'c.epub', 'd.cbz'])
+    expect(res.every((r) => r.status === 'added')).toBe(true)
+    expect(log.indexOf('start b.cbz')).toBeLessThan(log.indexOf('end a.epub')) // the second starts before the first is done
+    expect(most).toBeLessThanOrEqual(2)
+    expect(progress).toHaveLength(4); expect(progress[3]).toMatch(/^4\/4 /)
+  })
+  it('the same file twice in one batch is added once and reported as a duplicate', async () => {
+    const res = await importFiles([f('novel.epub'), f('novel.epub', 'copy of novel.epub')], deps())
+    expect(res.map((r) => r.status).sort()).toEqual(['added', 'duplicate'])
+    expect(await records.list('books')).toHaveLength(1)
   })
 })
