@@ -12,9 +12,10 @@ export function CollectionSheet({ open, editing, onClose, onCreated }: { open: b
   const [color, setColor] = useState(COLLECTION_COLOURS[0])
   const [err, setErr] = useState<string | null>(null)
   const [confirm, setConfirm] = useState(false)
+  const [hidden, setHidden] = useState(false)
   useEffect(() => {
     if (!open) return
-    setName(editing?.name ?? ''); setColor(editing?.color ?? COLLECTION_COLOURS[libraryStore().getState().collections.length % COLLECTION_COLOURS.length]); setErr(null); setConfirm(false)
+    setName(editing?.name ?? ''); setColor(editing?.color ?? COLLECTION_COLOURS[libraryStore().getState().collections.length % COLLECTION_COLOURS.length]); setErr(null); setConfirm(false); setHidden(!!editing?.hidden)
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); onClose() } }
     window.addEventListener('keydown', esc, true)
     return () => window.removeEventListener('keydown', esc, true)
@@ -26,7 +27,12 @@ export function CollectionSheet({ open, editing, onClose, onCreated }: { open: b
       if (editing) {
         if (name.trim() !== editing.name) await lib.renameCollection(editing.id, name)
         if (color !== editing.color) await lib.recolorCollection(editing.id, color)
-      } else onCreated?.(await lib.newCollection(name, color))
+        if (hidden !== !!editing.hidden) await lib.setCollectionHidden(editing.id, hidden)
+      } else {
+        const c = await lib.newCollection(name, color)
+        if (hidden) await lib.setCollectionHidden(c.id, true)
+        onCreated?.(c)
+      }
       onClose()
     } catch (x) { setErr((x as Error).message) }
   }
@@ -55,6 +61,15 @@ export function CollectionSheet({ open, editing, onClose, onCreated }: { open: b
                   {COLLECTION_COLOURS.map((c) => (
                     <button type="button" key={c} role="radio" aria-checked={color === c} aria-label={c} className={`colour ${color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => setColor(c)} />
                   ))}
+                </div>
+                <div className="hide-row">
+                  <span>
+                    <span className="hide-label">Hide these books everywhere else</span>
+                    <span className="dim hide-help">They’ll only show when you open this collection.</span>
+                  </span>
+                  <button type="button" role="switch" aria-label="Hide these books everywhere else" aria-checked={hidden} className={`bead-switch ${hidden ? 'on' : ''}`} onClick={() => setHidden((h) => !h)}>
+                    <span className="bead" />
+                  </button>
                 </div>
                 {err && <p className="error">{err}</p>}
                 <div className="confirm-row">

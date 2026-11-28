@@ -8,7 +8,7 @@ import { getFileStore } from '../storage/files'
 
 import type { CollectionItemRecord, CollectionRecord, SortKey } from '../library/query'
 import type { ProgressRecord } from './progress'
-import { addBooksTo, createCollection, deleteCollection, liveCollections, recolorCollection, renameCollection, reorderCollections, setMembership } from '../library/collections'
+import { addBooksTo, setCollectionHidden, createCollection, deleteCollection, liveCollections, recolorCollection, renameCollection, reorderCollections, setMembership } from '../library/collections'
 import type { BookTag } from '../core/tags'
 export type { SortKey }
 
@@ -35,6 +35,9 @@ interface LibraryState {
   deleteCollection(id: string): Promise<void>
   setMembership(collectionId: string, bookId: string, member: boolean): Promise<void>
   addToCollection(collectionId: string, bookIds: string[]): Promise<void>
+  setCollectionHidden(id: string, hidden: boolean): Promise<void>
+  /** Several edits, one reload (grouping a series, renaming it, ungrouping). */
+  updateMany(edits: { id: string; patch: BookPatch }[]): Promise<void>
   removeMany(ids: string[]): Promise<void>
   busy: boolean
   /** Id of the collection made a moment ago, so its tab can celebrate once. */
@@ -92,6 +95,8 @@ export function createLibraryStore(deps: ImportDeps) {
     },
     async deleteCollection(id) { await deleteCollection(deps.records, id); if (get().tab === id) set({ tab: 'all' }); await get().load() },
     async setMembership(cid, bid, m) { await setMembership(deps.records, cid, bid, m); await get().load() },
+    async setCollectionHidden(id, hidden) { await setCollectionHidden(deps.records, id, hidden); await get().load() },
+    async updateMany(edits) { for (const e of edits) await updateBook(deps.records, e.id, e.patch); await get().load() },
     async addToCollection(cid, ids) { await addBooksTo(deps.records, cid, ids); await get().load() },
     async removeMany(ids) { for (const id of ids) await deleteBook(deps.records, deps.files, id); await get().load() },
     /** Imports are queued: a drop during an import waits its turn instead of running alongside. */

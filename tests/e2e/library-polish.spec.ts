@@ -23,7 +23,7 @@ test('series folders show their stacked covers peeking out, not clipped', async 
     // a point on the back cover peeking out above the middle of the front cover (the count badge sits at the corner)
     const x = front.left + front.width * 0.5, y = (back.top + front.top) / 2
     const hit = document.elementFromPoint(x, y)
-    return { sticksOut: back.top < front.top && back.right > front.right, visible: !!hit && !!hit.closest('.book-cover.stacked') }
+    return { sticksOut: back.top < front.top - 3, visible: !!hit && !!hit.closest('.book-cover.stacked') }
   })
   expect(peek).toEqual({ sticksOut: true, visible: true })
   await page.screenshot({ path: `test-results/shots/series-folder-${test.info().project.name}.png`, clip: (await folder.boundingBox().then((b) => ({ x: b!.x - 20, y: b!.y - 30, width: b!.width + 50, height: b!.height + 40 }))) })

@@ -45,7 +45,7 @@ export function BookActions({ book, onClose, onSelect }: { book: BookRecord | nu
               </div>
             )}
 
-            {view === 'collections' && <CollectionPicker book={book} />}
+            {view === 'collections' && <CollectionPicker bookIds={[book.id]} onDone={onClose} />}
 
             {view === 'edit' && <EditForm book={book} onDone={onClose} onCancel={() => setView('menu')} />}
 
@@ -91,7 +91,8 @@ function FinishedToggle({ book, onDone }: { book: BookRecord; onDone(): void }) 
   )
 }
 
-function CollectionPicker({ book }: { book: BookRecord }) {
+/** Tick collections for one book or several (a series). A tick means every one of them is in it. */
+export function CollectionPicker({ bookIds, onDone }: { bookIds: string[]; onDone(): void }) {
   const collections = useLibrary((s) => s.collections)
   const items = useLibrary((s) => s.items)
   const [name, setName] = useState('')
@@ -101,22 +102,23 @@ function CollectionPicker({ book }: { book: BookRecord }) {
     <div className="picker">
       {collections.length === 0 && <p className="dim">No collections yet. Make one below.</p>}
       {collections.map((c) => {
-        const on = local[c.id] ?? items.some((i) => !i.deleted && i.collectionId === c.id && i.bookId === book.id)
+        const on = local[c.id] ?? bookIds.every((id) => items.some((i) => !i.deleted && i.collectionId === c.id && i.bookId === id))
         return (
           <label key={c.id} className="action check">
             <input type="checkbox" checked={on} aria-label={c.name}
-              onChange={(e) => { const v = e.target.checked; setLocal((l) => ({ ...l, [c.id]: v })); void lib.setMembership(c.id, book.id, v) }} />
+              onChange={(e) => { const v = e.target.checked; setLocal((l) => ({ ...l, [c.id]: v })); void Promise.all(bookIds.map((id) => lib.setMembership(c.id, id, v))) }} />
             <span className="tab-dot" style={{ background: c.color }} aria-hidden="true" />{c.name}
           </label>
         )
       })}
       <form className="picker-new" onSubmit={async (e) => {
         e.preventDefault(); if (!name.trim()) return
-        const c = await lib.newCollection(name); await lib.setMembership(c.id, book.id, true); setName('')
+        const c = await lib.newCollection(name); await lib.addToCollection(c.id, bookIds); setName('')
       }}>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New collection…" aria-label="New collection name" />
         <button className="keycap" type="submit">Add</button>
       </form>
+      <div className="picker-done"><button type="button" className="keycap primary" onClick={onDone}>Done</button></div>
     </div>
   )
 }

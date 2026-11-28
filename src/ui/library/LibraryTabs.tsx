@@ -17,14 +17,14 @@ export function LibraryTabs({ tab, counts, collections, onTab, onNew, onTabMenu,
     <motion.span layoutId="tab-pill" className="tab-pill" aria-hidden="true"
       transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 26, mass: 0.7 }} />
   )
-  const button = (id: string, label: string, dot?: string) => (
+  const button = (id: string, label: string, dot?: string, hidden?: boolean) => (
     <button type="button" role="tab" aria-selected={tab === id} className={`tab ${tab === id ? 'on' : ''}`} onClick={() => onTab(id)}
       data-collection={dot ? id : undefined}
       onDragOver={dot ? (e) => { if (e.dataTransfer.types.includes('application/x-rdonly-books')) { e.preventDefault(); e.currentTarget.classList.add('drop') } } : undefined}
       onDragLeave={dot ? (e) => e.currentTarget.classList.remove('drop') : undefined}
       onDrop={dot ? (e) => { e.preventDefault(); e.currentTarget.classList.remove('drop'); const ids = e.dataTransfer.getData('application/x-rdonly-books'); if (ids) onDropBooks(id, JSON.parse(ids)) } : undefined}>
       {pill(id)}
-      <span className="tab-text">{dot && <span className="tab-dot" style={{ background: dot }} />}{label}<small>{counts[id] ?? 0}</small></span>
+      <span className="tab-text">{dot && <span className="tab-dot" style={{ background: dot }} />}{label}{hidden && <svg className="tab-hidden" viewBox="0 0 16 16" width="12" height="12" aria-label="hidden elsewhere" role="img"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8Z" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M2.5 13.5l11-11" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>}<small>{counts[id] ?? 0}</small></span>
     </button>
   )
   let press: ReturnType<typeof setTimeout> | undefined
@@ -40,7 +40,7 @@ export function LibraryTabs({ tab, counts, collections, onTab, onNew, onTabMenu,
                 clearTimeout(press); if (e.pointerType === 'mouse') return
                 const at = { x: e.clientX, y: e.clientY }; press = setTimeout(() => onTabMenu(c, at), 520) }}
               onPointerUp={() => clearTimeout(press)} onPointerCancel={() => clearTimeout(press)} onPointerLeave={() => clearTimeout(press)} onDragStart={() => clearTimeout(press)}>
-              {button(c.id, c.name, c.color)}
+              {button(c.id, c.name, c.color, c.hidden)}
               <AnimatePresence>{!reduce && justCreated === c.id && <Burst key="b" color={c.color} />}</AnimatePresence>
             </Reorder.Item>
           ))}

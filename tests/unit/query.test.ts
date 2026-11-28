@@ -71,3 +71,38 @@ describe('queryLibrary', () => {
     expect(r.counts.c1).toBe(1)
   })
 })
+
+describe('hidden collections', () => {
+  const setup = () => {
+    const a = book('Public A'), b = book('Private B'), c = book('Private C', { series: 'Secret', volume: 1 }), d = book('Private D', { series: 'Secret', volume: 2 })
+    const hid = { id: 'h', updatedAt: 1, name: 'Private', color: '#c678dd', order: 0, hidden: true as const }
+    const club = { id: 'k', updatedAt: 1, name: 'Club', color: '#98c379', order: 1 }
+    const items = [b, c, d].map((x) => ({ id: `h:${x.id}`, updatedAt: 1, collectionId: 'h', bookId: x.id }))
+      .concat([a, b].map((x) => ({ id: `k:${x.id}`, updatedAt: 1, collectionId: 'k', bookId: x.id })))
+    const data: LibraryData = { books: [a, b, c, d], progress: [prog(b, 0.4, 50), prog(a, 0.2, 10)], collections: [hid, club], items }
+    return { a, b, c, d, data }
+  }
+  it('books in a hidden collection don’t show anywhere else: tabs, counts, search, other collections, Continue', () => {
+    const { a, data } = setup()
+    const all = queryLibrary(data, { tab: 'all' })
+    expect(all.items.map((i) => (i.kind === 'book' ? i.book.title : i.name))).toEqual(['Public A'])
+    expect(all.counts).toMatchObject({ all: 1, reading: 1, new: 0, k: 1, h: 3 })
+    expect(all.lastRead?.id).toBe(a.id) // B was read more recently, but it's hidden
+    expect(queryLibrary(data, { tab: 'all', search: 'private' }).items).toEqual([])
+    expect(queryLibrary(data, { tab: 'k' }).items.map((i) => i.kind === 'book' && i.book.title)).toEqual(['Public A'])
+  })
+  it('opening the hidden collection shows only its books (series folders included), and Continue comes from it', () => {
+    const { b, data } = setup()
+    const r = queryLibrary(data, { tab: 'h' })
+    expect(r.items.map((i) => (i.kind === 'book' ? i.book.title : `folder:${i.name}`)).sort()).toEqual(['Private B', 'folder:Secret'])
+    expect(r.lastRead?.id).toBe(b.id)
+  })
+})
+
+describe('series folder order', () => {
+  it('volumes sort by number when known, so "v10" comes after "v9" whatever the titles say', () => {
+    const v10 = book('Alpha', { series: 'S', volume: 10 }), v9 = book('Zeta', { series: 'S', volume: 9 })
+    const r = queryLibrary({ books: [v10, v9], progress: [], collections: [], items: [] }, {})
+    const f = r.items[0]; expect(f.kind === 'series' && f.books.map((b) => b.volume)).toEqual([9, 10])
+  })
+})
