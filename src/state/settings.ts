@@ -27,11 +27,24 @@ export interface Settings {
   corners: Corners
   titleFont: string
   tagColours: Record<BookTag, string>
+  /** library layout and feel (this device only) */
+  libraryView: 'grid' | 'list'
+  coverLabels: 'full' | 'title' | 'none'
+  coverProgress: boolean
+  coverStyle: 'book' | 'flat' | 'clean'
+  showContinue: boolean
+  startTab: 'all' | 'reading' | 'new' | 'finished' | 'last'
+  lastTab: string
+  librarySort: 'added' | 'read' | 'title'
+  motion: 'playful' | 'calm' | 'minimal'
+  hoverLift: boolean
 }
-export const DEFAULT_SETTINGS: Settings = { theme: 'night', font: 'newsreader', fontSize: 100, lineHeight: 1.6, margins: 'normal', columns: true, pageTurn: 'glide', coverSize: 1, appTheme: 'dark', accent: '#7aa2f7', corners: 'soft', titleFont: 'newsreader', tagColours: { ...DEFAULT_TAG_COLOURS } }
+export const DEFAULT_SETTINGS: Settings = { theme: 'night', font: 'newsreader', fontSize: 100, lineHeight: 1.6, margins: 'normal', columns: true, pageTurn: 'glide', coverSize: 1, appTheme: 'dark', accent: '#7aa2f7', corners: 'soft', titleFont: 'newsreader', tagColours: { ...DEFAULT_TAG_COLOURS },
+  libraryView: 'grid', coverLabels: 'full', coverProgress: true, coverStyle: 'book', showContinue: true, startTab: 'all', lastTab: 'all', librarySort: 'added', motion: 'playful', hoverLift: true }
 
 /** Settings that only make sense on this device and must never sync. */
-export const LOCAL_ONLY_SETTINGS = ['fontSize', 'pageTurn', 'columns', 'coverSize', 'haptics', 'windowBounds', 'deviceId'] as const
+export const LOCAL_ONLY_SETTINGS = ['fontSize', 'pageTurn', 'columns', 'coverSize', 'haptics', 'windowBounds', 'deviceId',
+  'libraryView', 'coverLabels', 'coverProgress', 'coverStyle', 'showContinue', 'startTab', 'lastTab', 'librarySort', 'motion', 'hoverLift'] as const
 
 /** Anything unknown (older versions, other devices) falls back to the default. */
 export function normalizeSettings(raw: Partial<Record<keyof Settings, unknown>>): Partial<Settings> {
@@ -52,6 +65,18 @@ export function normalizeSettings(raw: Partial<Record<keyof Settings, unknown>>)
   ok('accent', isHex)
   ok('corners', (v) => typeof v === 'string' && v in CORNERS)
   ok('titleFont', (v) => TITLE_FONTS.includes(v as string))
+  const oneOf = (...xs: unknown[]) => (v: unknown) => xs.includes(v)
+  const bool = (v: unknown) => typeof v === 'boolean'
+  ok('libraryView', oneOf('grid', 'list'))
+  ok('coverLabels', oneOf('full', 'title', 'none'))
+  ok('coverProgress', bool)
+  ok('coverStyle', oneOf('book', 'flat', 'clean'))
+  ok('showContinue', bool)
+  ok('startTab', oneOf('all', 'reading', 'new', 'finished', 'last'))
+  ok('lastTab', (v) => typeof v === 'string' && v.length < 80)
+  ok('librarySort', oneOf('added', 'read', 'title'))
+  ok('motion', oneOf('playful', 'calm', 'minimal'))
+  ok('hoverLift', bool)
   if (raw.tagColours !== undefined) {
     const t = (raw.tagColours && typeof raw.tagColours === 'object' ? raw.tagColours : {}) as Record<string, unknown>
     out.tagColours = Object.fromEntries(Object.entries(DEFAULT_TAG_COLOURS).map(([k, d]) => [k, isHex(t[k]) ? (t[k] as string).toLowerCase() : d])) as Settings['tagColours']

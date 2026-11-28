@@ -1,3 +1,4 @@
+import { usePlayful } from '../motionLevel'
 import { AnimatePresence, motion, Reorder, useReducedMotion } from 'framer-motion'
 import { useEffect, useRef } from 'react'
 import { useStore } from 'zustand'
@@ -12,6 +13,7 @@ export function LibraryTabs({ tab, counts, collections, onTab, onNew, onTabMenu,
   onReorder(ids: string[]): void; onDropBooks(collectionId: string, bookIds: string[]): void
 }) {
   const reduce = useReducedMotion()
+  const playful = usePlayful()
   const justCreated = useStore(libraryStore(), (s) => s.justCreated)
   const pill = (id: string) => tab === id && (
     <motion.span layoutId="tab-pill" className="tab-pill" aria-hidden="true"
@@ -41,7 +43,7 @@ export function LibraryTabs({ tab, counts, collections, onTab, onNew, onTabMenu,
                 const at = { x: e.clientX, y: e.clientY }; press = setTimeout(() => onTabMenu(c, at), 520) }}
               onPointerUp={() => clearTimeout(press)} onPointerCancel={() => clearTimeout(press)} onPointerLeave={() => clearTimeout(press)} onDragStart={() => clearTimeout(press)}>
               {button(c.id, c.name, c.color, c.hidden)}
-              <AnimatePresence>{!reduce && justCreated === c.id && <Burst key="b" color={c.color} />}</AnimatePresence>
+              <AnimatePresence>{playful && justCreated === c.id && <Burst key="b" color={c.color} />}</AnimatePresence>
             </Reorder.Item>
           ))}
         </Reorder.Group>

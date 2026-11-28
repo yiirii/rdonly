@@ -3,6 +3,7 @@ import { useRef } from 'react'
 import type { BookRecord } from '../library/types'
 import { openSeries } from '../state/route'
 import { useOnScreen } from './onScreen'
+import { usePlayful } from './motionLevel'
 import { PlaceholderCover } from './PlaceholderCover'
 import { settle, TAG_COLOURS, TAG_LABELS } from './motion'
 
@@ -18,6 +19,7 @@ export function SeriesCard({ name, seriesKey, books, index, cols, onActions }: {
   onActions?(s: { name: string; books: BookRecord[] }): void
 }) {
   const reduce = useReducedMotion()
+  const playful = usePlayful()
   const behind = books.slice(1, 3)
   const ref = useRef<HTMLButtonElement>(null)
   const { quiet, visibleNow } = useOnScreen(ref) // off-screen folders skip their entrance and exit
@@ -27,7 +29,7 @@ export function SeriesCard({ name, seriesKey, books, index, cols, onActions }: {
   return (
     <motion.button ref={ref} type="button" layout={!reduce} layoutDependency={`${cols}:${index}`} className="book series" data-testid="series-card"
       aria-label={`Open series ${name}, ${books.length} books`}
-      initial={reduce ? { opacity: 0 } : { opacity: 0, y: -18, rotate: tilt, scale: 0.94 }} animate="in" exit="leave"
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: -18, rotate: playful ? tilt : 0, scale: 0.94 }} animate="in" exit="leave"
       whileHover={reduce ? undefined : 'fan'} whileFocus={reduce ? undefined : 'fan'}
       variants={{
         in: () => ({ opacity: 1, y: 0, rotate: 0, scale: 1, transition: quiet.current ? { duration: 0 } : { ...settle, delay: Math.min(index, 12) * 0.035 } }),

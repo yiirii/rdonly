@@ -15,6 +15,7 @@ import { ACCEPT, ImportButton } from './ImportButton'
 import { CollectionSheet } from './library/CollectionSheet'
 import { ContinueCard } from './library/ContinueCard'
 import { onRelinkRequest } from './relink'
+import { usePlayful } from './motionLevel'
 import { SeriesActions, type SeriesTarget } from './library/SeriesActions'
 import { SeriesSuggest, dismissedSeries, dismissSeries } from './library/SeriesSuggest'
 import { suggestSeries, type SeriesSuggestion } from '../library/suggestSeries'
@@ -33,12 +34,24 @@ const EMPTY_COPY: Record<string, string> = {
   finished: 'Books you reach the end of land here.',
 }
 
+let startApplied = false
+
 export function LibraryScreen() {
   const s = useLibrary(useShallow((x) => ({
     all: x.all, progress: x.progress, collections: x.collections, items: x.items, loaded: x.loaded, busy: x.busy, importing: x.importing, missing: x.missing,
     sort: x.sort, tab: x.tab, types: x.types, search: x.search,
   })))
   const lib = libraryStore().getState()
+  const layout = useSettings(useShallow((x) => ({ libraryView: x.libraryView, coverLabels: x.coverLabels, coverProgress: x.coverProgress, coverStyle: x.coverStyle, showContinue: x.showContinue, hoverLift: x.hoverLift })))
+  // Home opens on your chosen tab (or where you left off), sorted the way you last sorted. Once per app start.
+  const settingsLoaded = useSettings((x) => x.loaded)
+  useEffect(() => {
+    if (!settingsLoaded || startApplied) return
+    startApplied = true
+    const st = settingsStore.getState()
+    libraryStore().getState().setSort(st.librarySort)
+    libraryStore().getState().setTab(st.startTab === 'last' ? st.lastTab : st.startTab)
+  }, [settingsLoaded])
   const savedCover = useSettings((x) => x.coverSize)
   // The slider moves a local value every frame; the setting is saved once you stop dragging.
   const [coverSize, setCoverSize] = useState(savedCover)
@@ -161,7 +174,7 @@ export function LibraryScreen() {
   const endSelection = () => { setSelecting(false); setSelected([]); anchor.current = null }
 
   const card = (b: BookRecord, i: number) => (
-    <BookCard key={b.id} book={b} index={i} progress={progressOf.get(b.id)} finished={view.status.get(b.id) === 'finished'} missing={s.missing.has(b.id)}
+    <BookCard key={b.id} book={b} index={i} progress={layout.coverProgress ? progressOf.get(b.id) : undefined} finished={layout.coverProgress && view.status.get(b.id) === 'finished'} missing={s.missing.has(b.id)}
       selecting={selecting} selected={selectedSet.has(b.id)} onSelect={onSelect} dragIds={dragIds} onActions={onActions} cols={cols} />
   )
   const liveCount = s.all.filter((b) => !b.deleted).length
@@ -169,7 +182,8 @@ export function LibraryScreen() {
   const hasBooks = s.loaded && liveCount > 0 // nothing flips in and out while the first load runs
 
   return (
-    <div className="library" style={{ ['--cover' as string]: coverSize }}>
+    <div className="library" style={{ ['--cover' as string]: coverSize }}
+      data-view={layout.libraryView} data-labels={layout.coverLabels} data-cover={layout.coverStyle} data-hover={layout.hoverLift ? 'on' : 'off'}>
       <input ref={relinkInput} type="file" hidden data-testid="relink-input" accept={ACCEPT}
         onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void onRelinkFiles(f) }} />
       <header className="topbar">
@@ -197,7 +211,7 @@ export function LibraryScreen() {
 
       {hasBooks && !folder && (
         <div className={`lib-top ${view.lastRead ? 'has-continue' : ''}`}>
-          {view.lastRead && <ContinueCard book={view.lastRead} progress={view.lastReadProgress} missing={s.missing.has(view.lastRead.id)} />}
+          {layout.showContinue && view.lastRead && <ContinueCard book={view.lastRead} progress={view.lastReadProgress} missing={s.missing.has(view.lastRead.id)} />}
           <div className="lib-controls">
             <div className="lib-sticky">
               <label className="search">
@@ -283,15 +297,15 @@ export function LibraryScreen() {
 
 /** Flat shapes that wobble gently: the empty-state illustration. */
 function EmptyShapes({ small }: { small?: boolean }) {
-  const reduce = useReducedMotion()
+  const reduce = !usePlayful()
   const wobble = (d: number, r: number) => reduce ? {} : { animate: { rotate: [0, r, -r, 0], y: [0, -3, 0] }, transition: { duration: 2.6, repeat: Infinity, delay: d, ease: 'easeInOut' as const } }
   return (
     <svg className={`empty-art ${small ? 'small' : ''}`} viewBox="0 0 220 140" aria-hidden="true">
-      <rect x="0" y="122" width="220" height="10" rx="3" fill="#25282d" /><rect x="0" y="132" width="220" height="5" rx="2" fill="#0b0c0e" />
-      <motion.rect x="40" y="52" width="30" height="70" rx="3" fill="#c8a96a" style={{ originX: '55px', originY: '122px' }} {...wobble(0, 2)} />
-      <motion.rect x="74" y="36" width="24" height="86" rx="3" fill="#7aa2f7" style={{ originX: '86px', originY: '122px' }} {...wobble(0.3, -2.5)} />
-      <motion.circle cx="119" cy="102" r="20" fill="#e06c75" {...wobble(0.6, 0)} />
-      <motion.polygon points="148,122 172,80 196,122" fill="#56b6c2" style={{ originX: '172px', originY: '122px' }} {...wobble(0.9, 3)} />
+      <rect x="0" y="122" width="220" height="10" rx="3" style={{ fill: 'var(--surface-2)' }} /><rect x="0" y="132" width="220" height="5" rx="2" style={{ fill: 'var(--lip)' }} />
+      <motion.rect x="40" y="52" width="30" height="70" rx="3" style={{ fill: 'var(--tag-novel)', originX: '55px', originY: '122px' }} {...wobble(0, 2)} />
+      <motion.rect x="74" y="36" width="24" height="86" rx="3" style={{ fill: 'var(--accent)', originX: '86px', originY: '122px' }} {...wobble(0.3, -2.5)} />
+      <motion.circle cx="119" cy="102" r="20" style={{ fill: 'var(--tag-manga)' }} {...wobble(0.6, 0)} />
+      <motion.polygon points="148,122 172,80 196,122" style={{ fill: 'var(--tag-webtoon)', originX: '172px', originY: '122px' }} {...wobble(0.9, 3)} />
     </svg>
   )
 }

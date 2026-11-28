@@ -6,6 +6,7 @@ import { bridge } from '../storage/types'
 import { sheet } from './motion'
 import { AccountSync } from './AccountSync'
 import { AppearanceSettings } from './AppearanceSettings'
+import { LibrarySettings } from './LibrarySettings'
 import { SendToPhone } from './SendToPhone'
 
 const mb = (b: number) => (b < 1e6 ? `${Math.max(0.1, b / 1e6).toFixed(1)} MB` : b < 1e9 ? `${(b / 1e6).toFixed(0)} MB` : `${(b / 1e9).toFixed(2)} GB`)
@@ -46,6 +47,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
               <button className="keycap" onClick={onClose}>Done</button>
             </header>
             <AppearanceSettings />
+            <LibrarySettings />
             <h3 className="group-title">Account &amp; Sync</h3>
             <AccountSync />
             <SendToPhone />

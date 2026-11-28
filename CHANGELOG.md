@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.5 — 2026-11-29
+Settings › Library and Motion & feel (each device keeps its own).
+- **Grid or List view:** list shows a small cover with the details beside it, in columns on wide screens.
+- **Under covers:** title and details, title only, or nothing.
+- **Cover style:** Book (spine and page edge), Flat or Clean.
+- **Progress bars** on or off.
+- **Continue reading card** on or off.
+- **Open on:** All, Reading, Not started, Finished, or where you left off. Your last sort is remembered.
+- **Animation:** Playful (shapes tumble, covers tilt in, tabs burst), Calm (smooth, no tilts or bursts) or Minimal (simple fades).
+- **Lift covers on hover** on or off (laptop).
+- The empty-library shapes follow your theme.
+
 ## 0.5.4 — 2026-11-29
 Make it yours: Settings › Appearance.
 - **Type colours:** pick the colour for Novel, Manga, Webtoon, Comic and Document from 16 hand-picked swatches, or any colour with Custom. Reset brings the originals back.
