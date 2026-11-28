@@ -4,6 +4,8 @@ import type { BaseRecord } from '../storage/types'
 
 import { FONTS, type FontId } from '../reader/novel/fontList'
 import { READING_THEMES } from '../reader/novel/themes'
+import { APP_THEMES, CORNERS, DEFAULT_TAG_COLOURS, isHex, TITLE_FONTS, type AppTheme, type Corners } from '../ui/appearance'
+import type { BookTag } from '../core/tags'
 
 export type PageTurn = 'glide' | 'fold' | 'scroll'
 export type Margins = 'narrow' | 'normal' | 'wide'
@@ -19,8 +21,14 @@ export interface Settings {
   pageTurn: PageTurn
   /** library cover size multiplier, per device */
   coverSize: number
+  /** the app's own look (synced) */
+  appTheme: AppTheme
+  accent: string
+  corners: Corners
+  titleFont: string
+  tagColours: Record<BookTag, string>
 }
-export const DEFAULT_SETTINGS: Settings = { theme: 'night', font: 'newsreader', fontSize: 100, lineHeight: 1.6, margins: 'normal', columns: true, pageTurn: 'glide', coverSize: 1 }
+export const DEFAULT_SETTINGS: Settings = { theme: 'night', font: 'newsreader', fontSize: 100, lineHeight: 1.6, margins: 'normal', columns: true, pageTurn: 'glide', coverSize: 1, appTheme: 'dark', accent: '#7aa2f7', corners: 'soft', titleFont: 'newsreader', tagColours: { ...DEFAULT_TAG_COLOURS } }
 
 /** Settings that only make sense on this device and must never sync. */
 export const LOCAL_ONLY_SETTINGS = ['fontSize', 'pageTurn', 'columns', 'coverSize', 'haptics', 'windowBounds', 'deviceId'] as const
@@ -40,6 +48,14 @@ export function normalizeSettings(raw: Partial<Record<keyof Settings, unknown>>)
   ok('columns', (v) => typeof v === 'boolean')
   ok('pageTurn', (v) => v === 'glide' || v === 'fold' || v === 'scroll')
   ok('coverSize', (v) => typeof v === 'number' && v >= 0.75 && v <= 1.4)
+  ok('appTheme', (v) => typeof v === 'string' && v in APP_THEMES)
+  ok('accent', isHex)
+  ok('corners', (v) => typeof v === 'string' && v in CORNERS)
+  ok('titleFont', (v) => TITLE_FONTS.includes(v as string))
+  if (raw.tagColours !== undefined) {
+    const t = (raw.tagColours && typeof raw.tagColours === 'object' ? raw.tagColours : {}) as Record<string, unknown>
+    out.tagColours = Object.fromEntries(Object.entries(DEFAULT_TAG_COLOURS).map(([k, d]) => [k, isHex(t[k]) ? (t[k] as string).toLowerCase() : d])) as Settings['tagColours']
+  }
   return out
 }
 const isLocal = (k: string) => (LOCAL_ONLY_SETTINGS as readonly string[]).includes(k)
