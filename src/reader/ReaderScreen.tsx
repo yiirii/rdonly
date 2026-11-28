@@ -1,3 +1,4 @@
+import { useSettings } from '../state/settings'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import type { BookRecord } from '../library/types'
@@ -106,7 +107,11 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
   const onProgress = useCallback((p: { locator: string; percent: number; label?: string }) => {
     saver.update({ locator: p.locator, percent: p.percent, mode })
     setLabel(p.label ?? `${Math.round(p.percent * 100)}%`)
+    setPercent(p.percent)
   }, [saver, mode])
+  const [percent, setPercent] = useState(0)
+  const dim = useSettings((x) => x.dim)
+  const info = useSettings((x) => x.readingInfo)
 
   // Grow out of the tapped cover.
   const vw = typeof window !== 'undefined' ? window.innerWidth : 390
@@ -135,6 +140,16 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
           <Mode key={mode} book={load.book} file={load.file} initial={load.initial} onProgress={onProgress} chrome={chrome} setChromeExtras={setChromeExtras} onError={setModeError} />
         </motion.div>
       )}
+      {/* Dimmer: a flat dark veil over the page (the controls stay bright) */}
+      <div className="dimmer" data-testid="dimmer" aria-hidden="true" style={{ opacity: dim }} />
+      <AnimatePresence>
+        {load.state === 'ready' && !modeError && info !== 'none' && !chrome.visible && (
+          <motion.div className="reading-info" data-testid="reading-info" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+            <span className="ri-bar"><i style={{ transform: `scaleX(${percent})` }} /></span>
+            {info === 'page' && <span className="ri-label">{label}</span>}
+          </motion.div>
+        )}
+      </AnimatePresence>
       {modeError && (
         <div className="reader-note error-note" data-testid="reader-error">
           <h2>This book couldn’t be opened</h2>

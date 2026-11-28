@@ -1,3 +1,4 @@
+import { settingsStore } from '../state/settings'
 import type { BookTag } from '../core/tags'
 import type { BookFormat } from '../core/formats'
 
@@ -15,5 +16,6 @@ export function modeFor(book: { format: BookFormat; tag: BookTag; modeOverride?:
   if (book.format === 'pdf') return 'pdf'
   const o = book.modeOverride as ReaderModeName | undefined
   if (o && COMIC_MODES.includes(o)) return o
-  return COMIC_BY_TAG[book.tag] ?? 'paged-ltr'
+  const typeModes = settingsStore.getState().typeModes as Partial<Record<BookTag, ReaderModeName>>
+  return typeModes[book.tag] ?? COMIC_BY_TAG[book.tag] ?? 'paged-ltr'
 }

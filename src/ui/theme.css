@@ -570,3 +570,16 @@ button.link.left { margin-left: 0; justify-self: start; padding-left: 2px; }
 .motion-card:active { transform: scale(.97); }
 @media (max-width: 520px) { .motion-cards { grid-template-columns: 1fr; } .look-row > .segmented, .select { margin-left: 0; } }
 .library[data-view="list"] .placeholder-cover span { display: none; } /* the title is right beside it */
+
+/* ---------- Reading extras ---------- */
+.dimmer { position: absolute; inset: 0; z-index: 5; background: #000; pointer-events: none; transition: opacity 200ms ease-out; }
+.reading-info { position: absolute; z-index: 6; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: center; gap: 10px;
+  padding: 5px 10px; border-radius: calc(10px * var(--rk)); background: rgba(12,13,15,.62); color: #ece9e3; font: 500 12px var(--font-ui); font-variant-numeric: tabular-nums; pointer-events: none; }
+.ri-bar { width: 90px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.2); overflow: hidden; }
+.ri-bar i { display: block; height: 100%; background: #ece9e3; transform-origin: left center; transition: transform 300ms ease-out; }
+.segmented.wrap { display: flex; flex-wrap: wrap; }
+.segmented.wrap button { flex: 1 1 auto; }
+.dim-size input { width: 150px; }
+.hide-help.pad { margin: 0; padding: 4px 0 12px; }
+.segmented.stack { display: grid; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: 1fr; }
+.segmented.stack button { text-align: left; }

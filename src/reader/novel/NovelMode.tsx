@@ -1,3 +1,4 @@
+import { tapAction } from '../tapZones'
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { settingsStore, useSettings, type Settings } from '../../state/settings'
@@ -107,7 +108,10 @@ export function NovelMode({ book, file, initial, onProgress, chrome, setChromeEx
           const box = host.current?.getBoundingClientRect()
           if (!frame || !box) return
           const x = (frame.left + ev.clientX - box.left) / box.width
-          if (x < 0.3) void turnRef.current(v, 'left'); else if (x > 0.7) void turnRef.current(v, 'right'); else toggle.current()
+          const rtl = (v as unknown as { book?: { dir?: string } }).book?.dir === 'rtl'
+          const a = tapAction(x, rtl, undefined, 0.3)
+          if (a === 'menu') toggle.current()
+          else void turnRef.current(v, (a === 'forward') !== rtl ? 'right' : 'left')
         })
         doc.addEventListener('keydown', (ev) => keyNav(ev, v, (side) => turnRef.current(v, side), true)) // keys pressed inside the book's frame
         // Swipes: let foliate animate the finger-following scroll and its snap.

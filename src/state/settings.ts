@@ -38,13 +38,22 @@ export interface Settings {
   librarySort: 'added' | 'read' | 'title'
   motion: 'playful' | 'calm' | 'minimal'
   hoverLift: boolean
+  /** reading extras */
+  tapZones: 'sides' | 'forward' | 'off'
+  /** 0 (off) … 0.6: a dark veil over the page */
+  dim: number
+  readingInfo: 'none' | 'progress' | 'page'
+  /** default way each comic type reads (synced) */
+  typeModes: { manga: ComicModeName; comic: ComicModeName; webtoon: ComicModeName }
 }
+export type ComicModeName = 'paged-ltr' | 'paged-rtl' | 'webtoon'
 export const DEFAULT_SETTINGS: Settings = { theme: 'night', font: 'newsreader', fontSize: 100, lineHeight: 1.6, margins: 'normal', columns: true, pageTurn: 'glide', coverSize: 1, appTheme: 'dark', accent: '#7aa2f7', corners: 'soft', titleFont: 'newsreader', tagColours: { ...DEFAULT_TAG_COLOURS },
-  libraryView: 'grid', coverLabels: 'full', coverProgress: true, coverStyle: 'book', showContinue: true, startTab: 'all', lastTab: 'all', librarySort: 'added', motion: 'playful', hoverLift: true }
+  libraryView: 'grid', coverLabels: 'full', coverProgress: true, coverStyle: 'book', showContinue: true, startTab: 'all', lastTab: 'all', librarySort: 'added', motion: 'playful', hoverLift: true,
+  tapZones: 'sides', dim: 0, readingInfo: 'none', typeModes: { manga: 'paged-rtl', comic: 'paged-ltr', webtoon: 'webtoon' } }
 
 /** Settings that only make sense on this device and must never sync. */
 export const LOCAL_ONLY_SETTINGS = ['fontSize', 'pageTurn', 'columns', 'coverSize', 'haptics', 'windowBounds', 'deviceId',
-  'libraryView', 'coverLabels', 'coverProgress', 'coverStyle', 'showContinue', 'startTab', 'lastTab', 'librarySort', 'motion', 'hoverLift'] as const
+  'libraryView', 'coverLabels', 'coverProgress', 'coverStyle', 'showContinue', 'startTab', 'lastTab', 'librarySort', 'motion', 'hoverLift', 'tapZones', 'dim', 'readingInfo'] as const
 
 /** Anything unknown (older versions, other devices) falls back to the default. */
 export function normalizeSettings(raw: Partial<Record<keyof Settings, unknown>>): Partial<Settings> {
@@ -77,6 +86,14 @@ export function normalizeSettings(raw: Partial<Record<keyof Settings, unknown>>)
   ok('librarySort', oneOf('added', 'read', 'title'))
   ok('motion', oneOf('playful', 'calm', 'minimal'))
   ok('hoverLift', bool)
+  ok('tapZones', oneOf('sides', 'forward', 'off'))
+  ok('dim', (v) => typeof v === 'number' && v >= 0 && v <= 0.6)
+  ok('readingInfo', oneOf('none', 'progress', 'page'))
+  if (raw.typeModes !== undefined) {
+    const t = (raw.typeModes && typeof raw.typeModes === 'object' ? raw.typeModes : {}) as Record<string, unknown>
+    const modes = ['paged-ltr', 'paged-rtl', 'webtoon']
+    out.typeModes = Object.fromEntries(Object.entries(DEFAULT_SETTINGS.typeModes).map(([k, d]) => [k, modes.includes(t[k] as string) ? t[k] : d])) as Settings['typeModes']
+  }
   if (raw.tagColours !== undefined) {
     const t = (raw.tagColours && typeof raw.tagColours === 'object' ? raw.tagColours : {}) as Record<string, unknown>
     out.tagColours = Object.fromEntries(Object.entries(DEFAULT_TAG_COLOURS).map(([k, d]) => [k, isHex(t[k]) ? (t[k] as string).toLowerCase() : d])) as Settings['tagColours']
