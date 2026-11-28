@@ -148,7 +148,7 @@ export function LibraryScreen() {
   // Books from your other device: tapping one asks for its file; the same file restores it.
   const relinkInput = useRef<HTMLInputElement>(null)
   const relinkFor = useRef<BookRecord | null>(null)
-  useEffect(() => onRelinkRequest((b) => { relinkFor.current = b; setToast({ msg: `Choose the file for “${b.title}” to read it on this device.`, tone: 'ok' }); relinkInput.current?.click() }), [])
+  useEffect(() => onRelinkRequest((b) => { relinkFor.current = b; setToast({ msg: `Choose the file for “${b.title}” to read it on this device.${bridge() ? '' : ' Tip: on your laptop, Settings › Send books to your phone.'}`, tone: 'ok' }); relinkInput.current?.click() }), [])
   const onRelinkFiles = async (files: File[]) => {
     const want = relinkFor.current; if (!want || !files.length) return
     const res = await lib.import(files)
@@ -264,9 +264,11 @@ export function LibraryScreen() {
       <Toast message={toast?.msg ?? null} tone={toast?.tone ?? 'ok'} onDone={useCallback(() => setToast(null), [])} />
       <SettingsSheet open={settings} onClose={useCallback(() => setSettings(false), [])} />
       <SeriesSuggest queue={suggestions} books={useMemo(() => new Map(s.all.map((b) => [b.id, b])), [s.all])}
-        onGroup={(sg, name) => {
+        onGroup={(sg, name, tag) => {
           setSuggestions((q) => q.slice(1))
-          void lib.updateMany(sg.books.map((b) => ({ id: b.id, patch: { series: name, volume: b.volume } })))
+          // The chosen type goes to every volume, including ones already in the series.
+          const already = sg.joins ? libraryStore().getState().all.filter((b) => !b.deleted && b.series?.trim().toLowerCase() === name.toLowerCase() && !sg.books.some((x) => x.id === b.id)) : []
+          void lib.updateMany([...sg.books.map((b) => ({ id: b.id, patch: { series: name, volume: b.volume, tag } })), ...already.map((b) => ({ id: b.id, patch: { tag } }))])
             .then(() => setToast({ msg: sg.joins ? `Added to ${name}.` : `Grouped ${sg.books.length} books as ${name}.`, tone: 'ok' }))
         }}
         onSkip={(sg) => { dismissSeries(sg.key); setSuggestions((q) => q.slice(1)) }} />

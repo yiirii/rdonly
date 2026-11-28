@@ -5,10 +5,11 @@ import type { BookRecord } from '../../library/types'
 import { libraryStore, useLibrary } from '../../state/library'
 import { CollectionPicker } from '../BookActions'
 import { PlaceholderCover } from '../PlaceholderCover'
-import { sheet } from '../motion'
+import { sheet, TAG_COLOURS } from '../motion'
+import { commonTag, SERIES_TYPES } from './typeOptions'
 
 export interface SeriesTarget { name: string; books: BookRecord[] }
-type View = 'menu' | 'rename' | 'collections' | 'confirm'
+type View = 'menu' | 'rename' | 'collections' | 'confirm' | 'type'
 
 /** Right-click (or press and hold) a series folder: everything you can do to all its volumes at once. */
 export function SeriesActions({ series, onClose }: { series: SeriesTarget | null; onClose(): void }) {
@@ -45,6 +46,7 @@ export function SeriesActions({ series, onClose }: { series: SeriesTarget | null
               <div className="action-list">
                 <button className="action" onClick={() => setView('rename')}>Rename series</button>
                 <button className="action" onClick={() => setView('collections')}>Add to collection…</button>
+                <button className="action" onClick={() => setView('type')}>Change type<span className="dim">{SERIES_TYPES.find((t) => t.tag === commonTag(series.books.map((b) => b.tag)))?.label}</span></button>
                 <button className="action" onClick={async () => { await lib.updateMany(ids.map((id) => ({ id, patch: { finished: !allFinished } }))); onClose() }}>
                   {allFinished ? 'Mark all as not finished' : 'Mark all as finished'}
                 </button>
@@ -66,6 +68,20 @@ export function SeriesActions({ series, onClose }: { series: SeriesTarget | null
                   <button type="submit" className="keycap primary" disabled={!name.trim()}>Save</button>
                 </div>
               </form>
+            )}
+
+            {view === 'type' && (
+              <div className="action-list" role="radiogroup" aria-label="Type">
+                {SERIES_TYPES.map((t) => {
+                  const on = series.books.every((b) => b.tag === t.tag)
+                  return (
+                    <button key={t.tag} role="radio" aria-checked={on} className={`action ${on ? 'on' : ''}`}
+                      onClick={async () => { await lib.updateMany(ids.map((id) => ({ id, patch: { tag: t.tag } }))); onClose() }}>
+                      <span className="tag-dot big" style={{ background: TAG_COLOURS[t.tag] }} aria-hidden="true" />{t.label}
+                    </button>
+                  )
+                })}
+              </div>
             )}
 
             {view === 'collections' && <CollectionPicker bookIds={ids} onDone={onClose} />}

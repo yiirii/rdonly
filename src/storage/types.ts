@@ -25,6 +25,8 @@ export interface RdOnlyBridge {
   platform: 'electron'
   records: RecordStore
   files: Omit<FileStore, 'getBlob'>
+  /** Desktop only: a read-only page on the home Wi-Fi so the phone can download books. */
+  send?: { start(): Promise<SendInfo>; stop(): Promise<SendInfo>; status(): Promise<SendInfo> }
   /** Called when the window is closing; the window waits (briefly) for the returned promise. */
   onBeforeClose?(save: () => Promise<void>): void
 }
@@ -37,3 +39,5 @@ export function bridge(): RdOnlyBridge | undefined {
 export function tombstoneTime(prev: number | undefined): number {
   return Math.max(Date.now(), (prev ?? 0) + 1)
 }
+
+export interface SendInfo { running: boolean; url?: string; qr?: string; others?: string[]; until?: number }

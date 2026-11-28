@@ -1,16 +1,19 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { join } from 'node:path'
 import { createDiskStorage } from './storage'
+import { startSend, stopSend, sendStatus } from './send'
 
 const storage = createDiskStorage(app.getPath('userData'))
-type Area = 'records' | 'files'
+type Area = 'records' | 'files' | 'send'
 const ALLOWED: Record<Area, string[]> = {
   records: ['get', 'put', 'list', 'remove'],
-  files: ['put', 'get', 'has', 'remove', 'usage'],
+  files: ['put', 'get', 'has', 'ids', 'remove', 'usage'],
+  send: ['start', 'stop', 'status'],
 }
 
 ipcMain.handle('rdonly', (_e, area: Area, method: string, args: unknown[]) => {
   if (!ALLOWED[area]?.includes(method)) throw new Error(`Not allowed: ${area}.${method}`)
+  if (area === 'send') return method === 'start' ? startSend(storage) : method === 'stop' ? stopSend() : sendStatus()
   const target = storage[area] as unknown as Record<string, (...a: unknown[]) => unknown>
   return target[method](...args)
 })

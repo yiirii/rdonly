@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react'
 import type { SeriesSuggestion } from '../../library/suggestSeries'
 import type { BookRecord } from '../../library/types'
 import { PlaceholderCover } from '../PlaceholderCover'
+import { TAG_COLOURS } from '../motion'
+import type { BookTag } from '../../core/tags'
+import { commonTag, SERIES_TYPES } from './typeOptions'
 
 const KEY = 'rdonly.seriesDismissed'
 export function dismissedSeries(): Set<string> { try { return new Set(JSON.parse(localStorage.getItem(KEY) ?? '[]')) } catch { return new Set() } }
@@ -14,12 +17,16 @@ export function dismissSeries(key: string) { try { const all = [...dismissedSeri
  */
 export function SeriesSuggest({ queue, books, onGroup, onSkip }: {
   queue: SeriesSuggestion[]; books: Map<string, BookRecord>
-  onGroup(s: SeriesSuggestion, name: string): void; onSkip(s: SeriesSuggestion): void
+  onGroup(s: SeriesSuggestion, name: string, tag: BookTag): void; onSkip(s: SeriesSuggestion): void
 }) {
   const reduce = useReducedMotion()
   const s = queue[0]
   const [name, setName] = useState(s?.name ?? '')
-  useEffect(() => setName(s?.name ?? ''), [s?.key, s?.name])
+  const [tag, setTag] = useState<BookTag>('comic')
+  useEffect(() => {
+    setName(s?.name ?? '')
+    if (s) setTag(commonTag(s.books.map((b) => books.get(b.id)?.tag).filter(Boolean) as BookTag[]))
+  }, [s?.key, s?.name]) // eslint-disable-line react-hooks/exhaustive-deps
   const covers = s ? s.books.slice(0, 3).map((b) => books.get(b.id)).filter(Boolean) as BookRecord[] : []
   const vols = s ? s.books.map((b) => (Number.isInteger(b.volume) ? b.volume : b.volume.toFixed(1))).join(', ') : ''
   return (
@@ -37,12 +44,19 @@ export function SeriesSuggest({ queue, books, onGroup, onSkip }: {
               </motion.div>
             ))}
           </div>
-          <form className="suggest-body" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onGroup(s, name.trim()) }}>
+          <form className="suggest-body" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onGroup(s, name.trim(), tag) }}>
             <p className="suggest-q">
               {s.joins ? <>Add {s.books.length} {s.books.length === 1 ? 'book' : 'books'} to your series?</> : <>These {s.books.length} books look like one series.</>}
               <span className="dim"> Volumes {vols}.</span>
             </p>
             <label className="field">Series name<input value={name} onChange={(e) => setName(e.target.value)} readOnly={s.joins} /></label>
+            <div className="type-row" role="radiogroup" aria-label="Type">
+              {SERIES_TYPES.map((t) => (
+                <button key={t.tag} type="button" role="radio" aria-checked={tag === t.tag} className={`chip ${tag === t.tag ? 'on' : ''}`} onClick={() => setTag(t.tag)}>
+                  <span className="chip-dot" style={{ background: TAG_COLOURS[t.tag] }} aria-hidden="true" />{t.label}
+                </button>
+              ))}
+            </div>
             <div className="suggest-actions">
               <button type="submit" className="keycap primary" disabled={!name.trim()}>Group</button>
               <button type="button" className="keycap" onClick={() => onSkip(s)}>Not now</button>

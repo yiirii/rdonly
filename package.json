@@ -1,7 +1,7 @@
 {
   "name": "rdonly",
   "productName": "Rd Only",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "type": "module",
   "main": "dist-electron/main.cjs",
@@ -31,15 +31,19 @@
     "idb": "^8.0.4",
     "libarchive.js": "^2.0.2",
     "pdfjs-dist": "^6.5.438",
+    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "yazl": "^3.3.1",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
+    "@types/yazl": "^3.3.1",
     "@vitejs/plugin-react": "^6.3.0",
     "electron": "^45.4.1",
     "electron-builder": "^26.18.0",
