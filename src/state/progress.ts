@@ -13,6 +13,9 @@ export function createProgressSaver(records: RecordStore, bookId: string, opts: 
   let lastWrite = -Infinity
   let timer: ReturnType<typeof setTimeout> | undefined
   let chain: Promise<void> = Promise.resolve()
+  let stamp: number | undefined
+  // Fetched as soon as the book opens, so it's ready long before the first save.
+  const stored = records.get<ProgressRecord>('progress', bookId).then((r) => r?.updatedAt ?? 0, () => 0)
 
   const write = () => {
     if (timer) { clearTimeout(timer); timer = undefined }
@@ -24,9 +27,11 @@ export function createProgressSaver(records: RecordStore, bookId: string, opts: 
     const rec: ProgressRecord = { id: bookId, updatedAt: lastWrite, ...latest }
     chain = chain.then(async () => {
       // Always newer than the stored place (it may have come from a device whose clock runs ahead).
-      const cur = await records.get<ProgressRecord>('progress', bookId)
-      if (cur && cur.updatedAt >= rec.updatedAt) rec.updatedAt = cur.updatedAt + 1
+      // The stored stamp is read once per book; after that we know it, so leaving costs a single write.
+      if (stamp === undefined) stamp = await stored
+      if (stamp >= rec.updatedAt) rec.updatedAt = stamp + 1
       await records.put('progress', rec)
+      stamp = rec.updatedAt
     }).catch(() => { written = undefined })
     return chain
   }

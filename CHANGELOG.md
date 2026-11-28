@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.6 — 2026-11-29
+Settings › Reading.
+- **Tap to turn:** left back and right forward, either side goes forward (one-handed), or off (taps only show the controls).
+- **Dim the page:** a dark veil for night reading. The controls stay bright.
+- **While reading show:** nothing, a thin progress line, or the page number, while the controls are hidden.
+- **How each type reads:** manga, comics and webtoons each default to right-to-left, left-to-right or scroll down. Any single book can still be changed from its own reading menu. These sync. The tap, dim and reading-line settings are per device.
+- Fixed: closing the app right after turning a page could occasionally lose the last page turn.
+
 ## 0.5.5 — 2026-11-29
 Settings › Library and Motion & feel (each device keeps its own).
 - **Grid or List view:** list shows a small cover with the details beside it, in columns on wide screens.

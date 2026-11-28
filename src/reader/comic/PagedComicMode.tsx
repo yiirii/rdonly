@@ -1,3 +1,4 @@
+import { tapAction } from '../tapZones'
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'framer-motion'
 import type { ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -71,10 +72,8 @@ export function PagedComicMode({ book, file, initial, onProgress, chrome, onErro
   const zoom = useZoomPan({
     resetKey: idx,
     onTap: (x) => {
-      const third = x / window.innerWidth
-      if (third < 1 / 3) go(rtl ? 1 : -1)
-      else if (third > 2 / 3) go(rtl ? -1 : 1)
-      else chrome.toggle()
+      const a = tapAction(x / window.innerWidth, rtl)
+      if (a === 'menu') chrome.toggle(); else go(a === 'forward' ? 1 : -1)
     },
     onSwipe: (dx) => go((dx < 0) !== rtl ? 1 : -1),
     onWheel: (e) => {

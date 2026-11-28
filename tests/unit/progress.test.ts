@@ -45,3 +45,14 @@ describe('progress saver', () => {
     expect(r.updatedAt).toBeGreaterThan(999_999)
   })
 })
+
+describe('progress saver: as few disk steps as possible when leaving', () => {
+  it('reads the stored place once per book, not before every save', async () => {
+    let gets = 0
+    const base = records
+    const counting = { ...base, get: async (...a: Parameters<typeof base.get>) => { gets++; return base.get(...a) } } as typeof base
+    const s = createProgressSaver(counting, 'bookX', { intervalMs: 0, now: () => t })
+    for (let i = 0; i < 5; i++) { s.update({ locator: `p${i}`, percent: i / 10, mode: 'novel' }); await s.flush(); t += 1000 }
+    expect(gets).toBe(1)
+  })
+})
