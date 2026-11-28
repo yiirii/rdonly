@@ -1,20 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { imageSize } from '../../src/core/imageSize'
 import { readFileSync } from 'node:fs'
-import { execSync } from 'node:child_process'
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-// Real images made by PIL in every format a comic page comes in.
-const dir = mkdtempSync(join(tmpdir(), 'img-'))
-execSync(`python3 -c "
-from PIL import Image
-im=Image.new('RGB',(321,987),(200,10,10))
-im.save('${dir}/a.jpg',quality=80); im.save('${dir}/p.jpg',quality=80,progressive=True)
-im.save('${dir}/a.png'); im.save('${dir}/a.gif'); im.save('${dir}/a.webp',quality=80); im.save('${dir}/l.webp',lossless=True)
-Image.new('RGBA',(321,987),(1,2,3,128)).save('${dir}/x.webp')
-"`)
+// Real images (made with PIL) in every format a comic page comes in.
+const dir = 'tests/fixtures/sizes'
 const b = (n: string) => new Uint8Array(readFileSync(join(dir, n)))
 
 describe('imageSize: width and height from the file header, without decoding', () => {
