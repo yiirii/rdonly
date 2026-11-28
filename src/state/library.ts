@@ -83,7 +83,7 @@ export function createLibraryStore(deps: ImportDeps) {
       const tabOk = ['all', 'reading', 'new', 'finished'].includes(tab) || collections.some((c) => c.id === tab)
       set({ all, missing, books: sorted(all, get().sort), progress, collections, items, loaded: true, ...(tabOk ? {} : { tab: 'all' }) })
     },
-    setTab(tab) { set({ tab }) },
+    setTab(tab) { set({ tab }); void import('./settings').then(({ settingsStore }) => { if (settingsStore.getState().loaded && settingsStore.getState().lastTab !== tab) settingsStore.getState().set('lastTab', tab) }) },
     toggleType(t) { const ts = get().types; set({ types: ts.includes(t) ? ts.filter((x) => x !== t) : [...ts, t] }) },
     setSearch(search) { set({ search }) },
     async newCollection(name, color) { const c = await createCollection(deps.records, name, color); await get().load(); store.setState({ justCreated: c.id }); return c },
@@ -122,7 +122,7 @@ export function createLibraryStore(deps: ImportDeps) {
       await deleteBook(deps.records, deps.files, id)
       await get().load()
     },
-    setSort(sort: SortKey) { set({ sort, books: sorted(get().all, sort) }) },
+    setSort(sort: SortKey) { set({ sort, books: sorted(get().all, sort) }); void import('./settings').then(({ settingsStore }) => { if (settingsStore.getState().loaded && settingsStore.getState().librarySort !== sort) settingsStore.getState().set('librarySort', sort) }) },
   }))
   function run(items: ImportItem[]) {
     pending++

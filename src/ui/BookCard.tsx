@@ -4,6 +4,7 @@ import type { BookRecord } from '../library/types'
 import { openBook } from '../state/route'
 import { setOpenOrigin } from '../reader/openOrigin'
 import { useOnScreen } from './onScreen'
+import { usePlayful } from './motionLevel'
 import { requestRelink } from './relink'
 import { PlaceholderCover } from './PlaceholderCover'
 import { settle, TAG_COLOURS, TAG_LABELS } from './motion'
@@ -17,6 +18,7 @@ export const BookCard = memo(BookCardImpl)
 function BookCardImpl({ book, index, onActions, progress, finished, missing, cols, selecting, selected, onSelect, dragIds }: CardProps) {
   const select = onSelect ? { selecting: !!selecting, selected: !!selected, onSelect, dragIds: dragIds ?? ((b: BookRecord) => [b.id]) } : undefined
   const reduce = useReducedMotion()
+  const playful = usePlayful()
   // Long-press (phone) or right-click (laptop) opens the book's actions instead of the book.
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; fired: boolean; x: number; y: number } | null>(null)
   const cancelPress = () => { if (press.current) clearTimeout(press.current.timer) }
@@ -65,7 +67,7 @@ function BookCardImpl({ book, index, onActions, progress, finished, missing, col
         setOpenOrigin(e.currentTarget.querySelector('.book-cover')!.getBoundingClientRect()); openBook(book.id)
       }}
       data-missing={missing || undefined}
-      initial={reduce ? { opacity: 0 } : { opacity: 0, y: -18, rotate: index % 2 ? 4 : -4, scale: 0.94 }}
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: -18, rotate: playful ? (index % 2 ? 4 : -4) : 0, scale: 0.94 }}
       animate="in"
     >
       <div className="book-cover">

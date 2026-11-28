@@ -1,3 +1,4 @@
+import { usePlayful } from '../motionLevel'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import type { BookRecord } from '../../library/types'
@@ -21,6 +22,7 @@ const ago = (t: number) => {
 /** The last book you read, big, tinted with its own cover colour, with a few flat shapes tumbling behind it. */
 export function ContinueCard({ book, progress, missing }: { book: BookRecord; progress?: ProgressRecord; missing?: boolean }) {
   const reduce = useReducedMotion()
+  const playful = usePlayful()
   const [tint, setTint] = useState({ bg: '#22324a', deep: '#1a2638', accent: '#9fb4e6', shape: '#2b3d59' })
   useEffect(() => { void coverTint(book.coverThumb).then(setTint) }, [book.coverThumb])
   const pct = Math.round((progress?.percent ?? 0) * 100)
@@ -35,13 +37,13 @@ export function ContinueCard({ book, progress, missing }: { book: BookRecord; pr
     <motion.section className="continue" data-testid="continue-card" aria-label={`Continue reading ${book.title}`} style={{ background: tint.bg }}
       initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
       <motion.span className="cc-shape circle" style={{ background: tint.shape }} aria-hidden="true"
-        initial={reduce ? false : { scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} transition={{ ...spring, delay: 0.12 }} />
+        initial={!playful ? false : { scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} transition={{ ...spring, delay: 0.12 }} />
       <motion.span className="cc-shape square" style={{ background: tint.shape }} aria-hidden="true"
-        initial={reduce ? false : { y: -120, rotate: -70, opacity: 0 }} animate={{ y: 0, rotate: 18, opacity: 1 }} transition={{ ...spring, delay: 0.22 }} />
+        initial={!playful ? false : { y: -120, rotate: -70, opacity: 0 }} animate={{ y: 0, rotate: 18, opacity: 1 }} transition={{ ...spring, delay: 0.22 }} />
       <motion.span className="cc-shape tri" style={{ borderBottomColor: tint.deep }} aria-hidden="true"
-        initial={reduce ? false : { x: 60, rotate: 90, opacity: 0 }} animate={{ x: 0, rotate: -12, opacity: 1 }} transition={{ ...spring, delay: 0.3 }} />
+        initial={!playful ? false : { x: 60, rotate: 90, opacity: 0 }} animate={{ x: 0, rotate: -12, opacity: 1 }} transition={{ ...spring, delay: 0.3 }} />
       <motion.button type="button" className="cc-cover" onClick={resume} aria-label={`Open ${book.title}`} tabIndex={-1}
-        initial={reduce ? false : { y: -30, rotate: -6 }} animate={{ y: 0, rotate: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 12, delay: 0.05 }}>
+        initial={!playful ? false : { y: -30, rotate: -6 }} animate={{ y: 0, rotate: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 12, delay: 0.05 }}>
         {book.coverThumb ? <img src={book.coverThumb} alt="" draggable={false} /> : <PlaceholderCover title={book.title} tag={book.tag} />}
       </motion.button>
       <div className="cc-meta">
