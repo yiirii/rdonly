@@ -20,8 +20,13 @@ test('after an import, books that look like one series are suggested; Group make
   await expect(card.getByLabel('Series name')).toHaveValue('Test Manga')
   await page.waitForTimeout(500)
   await page.screenshot({ path: `test-results/shots/series-suggest-${test.info().project.name}.png` })
+  // It asks what kind of series this is, starting from what the books already are.
+  const kind = card.getByRole('radiogroup', { name: 'Type' })
+  await expect(kind.getByRole('radio', { name: 'Comic' })).toHaveAttribute('aria-checked', 'true')
+  await kind.getByRole('radio', { name: 'Manhwa / Webtoon' }).click()
   await card.getByRole('button', { name: 'Group' }).click()
   await expect(page.getByTestId('series-card')).toContainText('Test Manga')
+  await expect(page.getByTestId('series-card')).toContainText('Webtoon')
   await expect(page.getByTestId('series-card')).toContainText('2')
   await page.getByTestId('series-card').click()
   const vols = await page.getByTestId('book-card').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
@@ -61,6 +66,11 @@ test('a series folder has its own menu: rename, add to collection, ungroup, dele
   await page.getByRole('checkbox', { name: 'Shelf' }).check()
   await page.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByRole('tab', { name: /Shelf/ })).toContainText('2')
+
+  await menuOn(page, folder)
+  await page.getByRole('button', { name: /Change type/ }).click()
+  await page.getByRole('radio', { name: 'Manga' }).click()
+  await expect(folder).toContainText('Manga')
 
   await menuOn(page, folder)
   await page.getByRole('button', { name: 'Ungroup' }).click()
@@ -114,4 +124,17 @@ test('the settings gear doesn\'t spin or wobble', async ({ page }) => {
   await page.getByTestId('settings-button').hover()
   await page.waitForTimeout(400)
   expect(await gear.evaluate((el) => getComputedStyle(el).transform)).toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/)
+})
+
+test('hovering a book lifts its cover a little on the laptop; nothing on the phone', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('import-input').setInputFiles(['tests/fixtures/plain.cbz'])
+  const card = page.getByTestId('book-card')
+  await expect(card).toHaveCount(1); await page.waitForTimeout(800)
+  await card.hover(); await page.waitForTimeout(400)
+  const lift = await card.locator('.book-cover').evaluate((el) => { const t = getComputedStyle(el).transform; return t === 'none' ? 0 : new DOMMatrix(t).f })
+  if (isPhone()) expect(lift).toBe(0)
+  else expect(lift).toBeLessThan(-2) // lifted
+  await page.mouse.move(5, 5); await page.waitForTimeout(400)
+  expect(await card.locator('.book-cover').evaluate((el) => getComputedStyle(el).transform)).toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/)
 })

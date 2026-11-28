@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.2 — 2026-11-28
+- **Send books to your phone (laptop):** in Settings, tap Start to get a QR code. Scan it with the iPhone camera, on the same Wi-Fi, to open a page of your books. Download one, or a whole series as a .zip, into Files, then import it in Rd Only. Nothing goes to the internet, and it turns itself off after 30 minutes.
+- **Series type:** grouping a series now asks what it is (Manga, Manhwa / Webtoon, Comic, Novel, Document). The series menu also has Change type.
+- **Hover lift (laptop):** a book's cover lifts and tilts slightly under the mouse.
+- Fixed: the laptop app didn't show "Not on this device" for books synced from the phone.
+
 ## 0.5.1 — 2026-11-28
 - **Smart series grouping:** after an import, books that look like numbered volumes of one series (Berserk v01, Berserk Vol. 2, berserk_03 [scan]…) are suggested as a folder. You can edit the name, then Group or Not now. New volumes of a series you already have are offered to join it.
 - **Series menu:** right-click a folder (press and hold on the phone) to rename the series, add all its books to a collection, mark them all finished, ungroup, or delete the series.

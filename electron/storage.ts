@@ -6,7 +6,7 @@ const SAFE = /^[a-zA-Z0-9_-]+$/
 const check = (kind: string, v: string) => { if (!SAFE.test(v)) throw new Error(`Invalid ${kind}: ${v}`) }
 
 /** Records as one JSON file per collection (atomic temp+rename); books as files. */
-export function createDiskStorage(root: string): { records: RecordStore; files: Omit<FileStore, 'getBlob'>; idle(): Promise<void> } {
+export function createDiskStorage(root: string): { records: RecordStore; files: Omit<FileStore, 'getBlob'>; idle(): Promise<void>; filePath(id: string): Promise<string | undefined> } {
   const recDir = join(root, 'records')
   const bookDir = join(root, 'books')
   const cache = new Map<string, Promise<Map<string, BaseRecord>>>()
@@ -90,7 +90,9 @@ export function createDiskStorage(root: string): { records: RecordStore; files: 
       return { usedBytes: used }
     },
   }
+  /** Where a book's file is on disk (main process only; never exposed to the page). */
+  const filePath = async (id: string) => { const n = await findBook(id); return n ? join(bookDir, n) : undefined }
   /** Resolves once every queued record write has reached the disk. */
   const idle = async () => { await Promise.all([...queue.values()]) }
-  return { records, files, idle }
+  return { records, files, idle, filePath }
 }
