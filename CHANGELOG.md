@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.4 — 2026-11-29
+Make it yours: Settings › Appearance.
+- **Type colours:** pick the colour for Novel, Manga, Webtoon, Comic and Document from 16 hand-picked swatches, or any colour with Custom. Reset brings the originals back.
+- **App theme:** Dark, Dim, OLED black, Light or Paper. Every one is checked for comfortable contrast.
+- **Accent colour** for buttons and highlights (8 choices). Text on buttons and accent-coloured links adjust automatically to stay readable.
+- **Corners:** Sharp, Soft or Round, across the whole app.
+- **Title font:** Newsreader, Vollkorn, Spectral, Instrument Sans, Funnel Sans, Host Grotesk or Atkinson.
+- All of these follow you to your other device. The app opens straight in your look, with no flash of the old one.
+
 ## 0.5.3 — 2026-11-29
 Faster imports.
 - **Books appear as they finish** instead of all at the end. The Import button counts up ("Importing 3 of 12") with a thin progress bar.
