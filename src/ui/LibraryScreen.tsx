@@ -2,7 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { queryLibrary, type CollectionRecord } from '../library/query'
-import type { BookRecord } from '../library/types'
+import type { BookRecord, ImportResult } from '../library/types'
 import { requestPersistence } from '../storage/persist'
 import { bridge } from '../storage/types'
 import { libraryStore, summarize, useLibrary } from '../state/library'
@@ -15,6 +15,9 @@ import { ACCEPT, ImportButton } from './ImportButton'
 import { CollectionSheet } from './library/CollectionSheet'
 import { ContinueCard } from './library/ContinueCard'
 import { onRelinkRequest } from './relink'
+import { SeriesActions, type SeriesTarget } from './library/SeriesActions'
+import { SeriesSuggest, dismissedSeries, dismissSeries } from './library/SeriesSuggest'
+import { suggestSeries, type SeriesSuggestion } from '../library/suggestSeries'
 import { LibraryTabs } from './library/LibraryTabs'
 import { SelectionBar } from './library/SelectionBar'
 import { SortMenu } from './library/SortMenu'
@@ -96,9 +99,18 @@ export function LibraryScreen() {
     return () => window.removeEventListener('keydown', key)
   }, [route.name, selecting])
 
+  // Series suggestions: after an import, books that look like numbered volumes of one thing.
+  const [suggestions, setSuggestions] = useState<SeriesSuggestion[]>([])
+  const suggestFor = useCallback((res: ImportResult[]) => {
+    const fresh = new Set(res.filter((r) => r.bookId && (r.status === 'added' || r.status === 'relinked')).map((r) => r.bookId!))
+    if (!fresh.size) return
+    const found = suggestSeries(libraryStore().getState().all, { onlyWith: fresh, dismissed: dismissedSeries() })
+    if (found.length) setSuggestions((q) => [...q.filter((x) => !found.some((f) => f.key === x.key)), ...found])
+  }, [])
   const onFiles = useCallback(async (files: File[]) => {
     if (!bridge()) void requestPersistence()
     const res = await lib.import(files)
+    suggestFor(res)
     // Importing while a collection is open puts the new books there too.
     const tab = libraryStore().getState().tab
     if (libraryStore().getState().collections.some((c) => c.id === tab)) {
@@ -106,11 +118,12 @@ export function LibraryScreen() {
       if (ids.length) await lib.addToCollection(tab, ids)
     }
     setToast({ msg: summarize(res), tone: res.some((r) => r.status === 'error' || r.status === 'unsupported') ? 'warn' : 'ok' })
-  }, [lib])
+  }, [lib, suggestFor])
   const onFolder = useCallback(async (files: File[]) => {
     const res = await lib.importFolder(files)
+    suggestFor(res)
     setToast({ msg: summarize(res) || 'No images in that folder.', tone: res.some((r) => r.status === 'error' || r.status === 'unsupported') ? 'warn' : 'ok' })
-  }, [lib])
+  }, [lib, suggestFor])
 
   // Selection: tap/click in selection mode, Ctrl-click to add, Shift-click for a range.
   // Only books you can see: volumes tucked inside a folder never join a Shift-range on the shelf.
@@ -142,6 +155,8 @@ export function LibraryScreen() {
     if (res.some((r) => r.bookId === want.id)) setToast({ msg: `“${want.title}” is ready to read here.`, tone: 'ok' })
     else setToast({ msg: `That file isn’t “${want.title}” (it may be a different edition), so it was added as its own book.`, tone: 'warn' })
   }
+  const [seriesFor, setSeriesFor] = useState<SeriesTarget | null>(null)
+  const onSeriesActions = useCallback((t: SeriesTarget) => { setToast(null); setSeriesFor(t) }, [])
   const onActions = useCallback((bk: BookRecord) => { setToast(null); setActionsFor(bk) }, [])
   const endSelection = () => { setSelecting(false); setSelected([]); anchor.current = null }
 
@@ -160,13 +175,12 @@ export function LibraryScreen() {
       <header className="topbar">
         <h1>Library{hasBooks && <small className="count">{view.counts.all} {view.counts.all === 1 ? 'book' : 'books'}</small>}</h1>
         <motion.button className="keycap settings-btn" data-testid="settings-button" aria-label="Settings" onClick={() => setSettings(true)}
-          whileHover="turn" whileTap="press">
-          {/* Only the gear turns, a little, and settles without wobble */}
-          <motion.svg variants={reduce ? {} : { turn: { rotate: 30 }, press: { rotate: 45 } }} transition={{ type: 'spring', stiffness: 260, damping: 26 }} viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+>
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
             <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" strokeWidth="2.2" />
             {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => <rect key={a} x="10.6" y="1.8" width="2.8" height="4.6" rx="1.1" fill="currentColor" transform={`rotate(${a} 12 12)`} />)}
             <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" strokeWidth="2.2" />
-          </motion.svg>
+          </svg>
           <span className="settings-label">Settings</span>
         </motion.button>
         {hasBooks && <ImportButton onFiles={onFiles} onFolder={onFolder} busy={s.busy} />}
@@ -219,7 +233,7 @@ export function LibraryScreen() {
           <section className="shelf" aria-label="Books" ref={shelfRef}>
             <AnimatePresence initial={false} mode="popLayout">{view.items.map((it, i) => it.kind === 'book'
               ? card(it.book, i)
-              : <SeriesCard key={`s:${it.key}`} seriesKey={it.key} name={it.name} books={it.books} index={i} cols={cols} />)}</AnimatePresence>
+              : <SeriesCard key={`s:${it.key}`} seriesKey={it.key} name={it.name} books={it.books} index={i} cols={cols} onActions={onSeriesActions} />)}</AnimatePresence>
           </section>
         ) : s.loaded && (
           <motion.div className="no-results" data-testid="no-results" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={settle}>
@@ -249,6 +263,14 @@ export function LibraryScreen() {
       <DropZone onFiles={onFiles} />
       <Toast message={toast?.msg ?? null} tone={toast?.tone ?? 'ok'} onDone={useCallback(() => setToast(null), [])} />
       <SettingsSheet open={settings} onClose={useCallback(() => setSettings(false), [])} />
+      <SeriesSuggest queue={suggestions} books={useMemo(() => new Map(s.all.map((b) => [b.id, b])), [s.all])}
+        onGroup={(sg, name) => {
+          setSuggestions((q) => q.slice(1))
+          void lib.updateMany(sg.books.map((b) => ({ id: b.id, patch: { series: name, volume: b.volume } })))
+            .then(() => setToast({ msg: sg.joins ? `Added to ${name}.` : `Grouped ${sg.books.length} books as ${name}.`, tone: 'ok' }))
+        }}
+        onSkip={(sg) => { dismissSeries(sg.key); setSuggestions((q) => q.slice(1)) }} />
+      <SeriesActions series={seriesFor} onClose={useCallback(() => setSeriesFor(null), [])} />
       <BookActions book={actionsFor} onClose={useCallback(() => setActionsFor(null), [])}
         onSelect={(b) => { setActionsFor(null); anchor.current = b.id; setSelecting(true); setSelected([b.id]) }} />
       <CollectionSheet open={collectionSheet.open} editing={collectionSheet.editing} onClose={useCallback(() => setCollectionSheet({ open: false }), [])}

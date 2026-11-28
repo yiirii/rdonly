@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.1 — 2026-11-28
+- **Smart series grouping:** after an import, books that look like numbered volumes of one series (Berserk v01, Berserk Vol. 2, berserk_03 [scan]…) are suggested as a folder. You can edit the name, then Group or Not now. New volumes of a series you already have are offered to join it.
+- **Series menu:** right-click a folder (press and hold on the phone) to rename the series, add all its books to a collection, mark them all finished, ungroup, or delete the series.
+- **Cleaner series folders:** the next volumes peek neatly above the front cover, with a small count on the cover. Folders drop in like books and fan up when you hover.
+- **Hidden collections:** in a collection's edit sheet, turn on "Hide these books everywhere else". Its books then only show when you open that collection.
+- Volumes inside a folder are ordered by volume number.
+- The Settings gear no longer moves.
+- The collection picker has a Done button.
+
 ## 0.5.0 — 2026-11-24
 Your library on both devices.
 - **Sign in to sync** (Settings → Account & Sync, email and password). Your library, reading places, collections, tags and reading look follow you between the laptop and the iPhone. Text size and page-turn style stay per device.

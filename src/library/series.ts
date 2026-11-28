@@ -19,7 +19,8 @@ export function groupLibrary(sortedBooks: BookRecord[]): ShelfItem[] {
     f.books.push(bk)
   }
   for (const f of folders.values()) {
-    f.books.sort((a, z) => naturalCompare(a.title, z.title))
+    // By volume number when both have one, otherwise A–Z by title.
+    f.books.sort((a, z) => (a.volume !== undefined && z.volume !== undefined && a.volume !== z.volume ? a.volume - z.volume : naturalCompare(a.title, z.title)))
     f.name = pickName(f.books.map((x) => x.series!.trim().replace(/\s+/g, ' ')))
   }
   return out

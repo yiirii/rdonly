@@ -31,6 +31,7 @@ async function patch(r: RecordStore, id: string, p: Partial<CollectionRecord>, n
   await r.put('collections', { ...c, ...p, updatedAt: Math.max(now(), c.updatedAt + 1) })
 }
 export async function renameCollection(r: RecordStore, id: string, name: string, now = Date.now) { await patch(r, id, { name: await checkName(r, name, id) }, now) }
+export async function setCollectionHidden(r: RecordStore, id: string, hidden: boolean, now = Date.now) { await patch(r, id, { hidden: hidden || undefined }, now) }
 export async function recolorCollection(r: RecordStore, id: string, color: string, now = Date.now) { await patch(r, id, { color }, now) }
 export async function reorderCollections(r: RecordStore, ids: string[], now = Date.now) {
   for (const [i, id] of ids.entries()) {

@@ -7,7 +7,7 @@ import type { BookRecord } from './types'
 
 export type Status = 'new' | 'reading' | 'finished'
 export type SortKey = 'added' | 'read' | 'title'
-export interface CollectionRecord extends BaseRecord { name: string; color: string; order: number }
+export interface CollectionRecord extends BaseRecord { name: string; color: string; order: number; /** its books show only inside this collection */ hidden?: boolean }
 export interface CollectionItemRecord extends BaseRecord { collectionId: string; bookId: string }
 export interface LibraryData { books: BookRecord[]; progress: ProgressRecord[]; collections: CollectionRecord[]; items: CollectionItemRecord[] }
 /** tab: 'all' | a status | a collection id */
@@ -37,11 +37,20 @@ export function queryLibrary(data: LibraryData, q: LibraryQuery) {
     members.get(it.collectionId)!.add(it.bookId)
   }
 
-  const counts: Record<string, number> = { all: live.length, reading: 0, new: 0, finished: 0 }
-  for (const s of status.values()) counts[s]++
-  for (const c of data.collections) if (!c.deleted) counts[c.id] = members.get(c.id)?.size ?? 0
-
+  // Books in a hidden collection appear only inside it.
+  const hiddenCols = new Set(data.collections.filter((c) => !c.deleted && c.hidden).map((c) => c.id))
+  const hidden = new Set<string>()
+  for (const id of hiddenCols) for (const b of members.get(id) ?? []) hidden.add(b)
   const tab = q.tab ?? 'all'
+  const pool = hiddenCols.has(tab) ? live : live.filter((b) => !hidden.has(b.id))
+
+  const counts: Record<string, number> = { all: 0, reading: 0, new: 0, finished: 0 }
+  for (const b of live) if (!hidden.has(b.id)) { counts.all++; counts[status.get(b.id)!]++ }
+  for (const c of data.collections) if (!c.deleted) {
+    const m = [...(members.get(c.id) ?? [])]
+    counts[c.id] = c.hidden ? m.length : m.filter((id) => !hidden.has(id)).length
+  }
+
   const needle = q.search ? fold(q.search) : ''
   const words = needle ? needle.split(' ') : []
   const matches = (b: BookRecord) => {
@@ -61,10 +70,11 @@ export function queryLibrary(data: LibraryData, q: LibraryQuery) {
     read: (a, z) => lastReadAt(z) - lastReadAt(a) || z.addedAt - a.addedAt,
     title: (a, z) => naturalCompare(a.title, z.title),
   }
-  const shown = live.filter(matches).sort(sorters[q.sort ?? 'added'])
+  const shown = pool.filter(matches).sort(sorters[q.sort ?? 'added'])
   const items: ShelfItem[] = groupLibrary(shown)
 
   let lastRead: BookRecord | undefined
-  for (const b of live) if (prog.has(b.id) && (!lastRead || lastReadAt(b) > lastReadAt(lastRead))) lastRead = b
+  const continuePool = hiddenCols.has(tab) ? live.filter((b) => members.get(tab)?.has(b.id)) : pool
+  for (const b of continuePool) if (prog.has(b.id) && (!lastRead || lastReadAt(b) > lastReadAt(lastRead))) lastRead = b
   return { lastRead, lastReadProgress: lastRead ? prog.get(lastRead.id) : undefined, items, counts, status }
 }
