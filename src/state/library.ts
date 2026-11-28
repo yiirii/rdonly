@@ -40,6 +40,8 @@ interface LibraryState {
   updateMany(edits: { id: string; patch: BookPatch }[]): Promise<void>
   removeMany(ids: string[]): Promise<void>
   busy: boolean
+  /** While an import runs: how far along it is. */
+  importing: { done: number; total: number } | null
   /** Id of the collection made a moment ago, so its tab can celebrate once. */
   justCreated: string | null
   load(): Promise<void>
@@ -63,13 +65,16 @@ export function createLibraryStore(deps: ImportDeps) {
   let loadSeq = 0 // only the newest load may write its results
   let reorderQueue: Promise<unknown> = Promise.resolve()
   const store = createStore<LibraryState>()((set, get) => ({
-    loaded: false, missing: new Set(), all: [], books: [], progress: [], collections: [], items: [], sort: 'added', tab: 'all', types: [], search: '', busy: false, justCreated: null,
+    loaded: false, missing: new Set(), all: [], books: [], progress: [], collections: [], items: [], sort: 'added', tab: 'all', types: [], search: '', busy: false, importing: null, justCreated: null,
     async load() {
       const my = ++loadSeq
       const r = deps.records
-      const [all, progress, collections, items] = await Promise.all([
+      const [fresh, progress, collections, items] = await Promise.all([
         r.list<BookRecord>('books'), r.list<ProgressRecord>('progress'), liveCollections(r), r.list<CollectionItemRecord>('collectionItems'),
       ])
+      // Unchanged books keep their old object, so their (memoised) covers don't redraw on every refresh.
+      const prev = new Map(get().all.map((x) => [x.id, x]))
+      const all = fresh.map((x) => { const p = prev.get(x.id); return p && p.updatedAt === x.updatedAt && !!p.deleted === !!x.deleted ? p : x })
       // One listing of the files on this device (not one lookup per book).
       const onDevice = new Set(await deps.files.ids().catch(() => all.map((b) => b.id)))
       const missing = new Set(all.filter((b) => !onDevice.has(b.id)).map((b) => b.id))
@@ -124,10 +129,19 @@ export function createLibraryStore(deps: ImportDeps) {
     store.setState({ busy: true })
     const go = queue.then(async () => {
       try {
-        const results = await importFiles(items, deps)
+        // Books appear as they finish (the shelf refreshes at most every 400 ms), with a running count on the button.
+        store.setState({ importing: { done: 0, total: items.length } })
+        let last = 0, timer: ReturnType<typeof setTimeout> | undefined
+        const refresh = () => { last = Date.now(); void store.getState().load() }
+        const results = await importFiles(items, { ...deps, onProgress: (done, total) => {
+          store.setState({ importing: { done, total } })
+          clearTimeout(timer)
+          if (Date.now() - last >= 400) refresh(); else timer = setTimeout(refresh, 400 - (Date.now() - last))
+        } })
+        clearTimeout(timer)
         await store.getState().load()
         return results
-      } finally { if (--pending === 0) store.setState({ busy: false }) }
+      } finally { if (--pending === 0) store.setState({ busy: false, importing: null }) }
     })
     queue = go.catch(() => {})
     return go

@@ -8,8 +8,8 @@ export const canPickFolders = () => typeof navigator !== 'undefined'
   && !/iPhone|iPad|iPod/.test(navigator.userAgent) && !(/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
   && 'webkitdirectory' in document.createElement('input')
 
-export function ImportButton({ onFiles, onFolder, busy, label = 'Import' }: {
-  onFiles: (f: File[]) => void; onFolder?: (f: File[]) => void; busy: boolean; label?: string
+export function ImportButton({ onFiles, onFolder, busy, progress, label = 'Import' }: {
+  onFiles: (f: File[]) => void; onFolder?: (f: File[]) => void; busy: boolean; progress?: { done: number; total: number } | null; label?: string
 }) {
   const input = useRef<HTMLInputElement>(null)
   const folder = useRef<HTMLInputElement>(null)
@@ -31,7 +31,10 @@ export function ImportButton({ onFiles, onFolder, busy, label = 'Import' }: {
     <div className="import" ref={root}>
       <button className="keycap primary" data-testid="import-button" disabled={busy} aria-haspopup={withMenu ? 'menu' : undefined} aria-expanded={withMenu ? menu : undefined}
         onClick={() => (withMenu ? setMenu((m) => !m) : input.current?.click())}>
-        {busy ? 'Importing…' : label}
+        {busy && progress && progress.total > 1 ? `Importing ${Math.min(progress.done + 1, progress.total)} of ${progress.total}` : busy ? 'Importing…' : label}
+        {busy && progress && progress.total > 1 && (
+          <span className="import-fill" aria-hidden="true" style={{ transform: `scaleX(${progress.done / progress.total})` }} />
+        )}
       </button>
       <AnimatePresence>
         {menu && (

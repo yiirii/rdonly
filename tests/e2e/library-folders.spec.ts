@@ -1,7 +1,10 @@
 import { test, expect, type Page } from '@playwright/test'
 
 async function setSeries(page: Page, title: string, series: string) {
+  await expect(page.getByTestId('import-button')).not.toContainText('Importing') // books still settling into place after an import
   const card = page.getByTestId('book-card').filter({ hasText: title })
+  // wait until the cover has stopped gliding into place (books land one by one during an import)
+  await expect.poll(async () => { const a = await card.boundingBox(); await page.waitForTimeout(120); const z = await card.boundingBox(); return !!a && !!z && Math.abs(a.x - z.x) + Math.abs(a.y - z.y) < 0.5 }).toBe(true)
   if (test.info().project.name === 'laptop') await card.click({ button: 'right' })
   else { const b = (await card.boundingBox())!; await page.mouse.move(b.x + b.width / 2, b.y + 40); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up() }
   await page.getByRole('button', { name: 'Edit details' }).click()

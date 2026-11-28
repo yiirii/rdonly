@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.3 — 2026-11-29
+Faster imports.
+- **Books appear as they finish** instead of all at the end. The Import button counts up ("Importing 3 of 12") with a thin progress bar.
+- **Two books at a time:** while one is being saved, the next is already being read.
+- **Quicker webtoon check:** page sizes are read from the image headers instead of decoding the first pages.
+- **Laptop: saving no longer slows down as your library grows.** Each change is added to a small log instead of rewriting the whole book list (300 saves: 10.5 s → 0.2 s). It's crash-safe: a save cut off by a power cut is skipped and everything before it is kept.
+- Covers of books that didn't change no longer redraw when the shelf refreshes.
+
 ## 0.5.2 — 2026-11-28
 - **Send books to your phone (laptop):** in Settings, tap Start to get a QR code. Scan it with the iPhone camera, on the same Wi-Fi, to open a page of your books. Download one, or a whole series as a .zip, into Files, then import it in Rd Only. Nothing goes to the internet, and it turns itself off after 30 minutes.
 - **Series type:** grouping a series now asks what it is (Manga, Manhwa / Webtoon, Comic, Novel, Document). The series menu also has Change type.

@@ -15,6 +15,10 @@ export interface ImportDeps {
   thumb?: (cover: Blob) => Promise<string | undefined>
   /** Sizes of the first pages of a comic, used to spot webtoons; injectable for tests. */
   pageSizes?: (format: BookFormat, bytes: Uint8Array) => Promise<{ w: number; h: number }[]>
+  /** Called as each book finishes (in finishing order). */
+  onProgress?: (done: number, total: number, result: ImportResult) => void
+  /** Books handled at once. Two keeps the disk busy while the next book is read, with at most two books in memory. */
+  concurrency?: number
 }
 
 const defaultPageSizes = async (format: BookFormat, bytes: Uint8Array) => {
@@ -28,26 +32,53 @@ const defaultThumb = async (cover: Blob) => {
   return blobToDataUrl(await makeThumb(cover))
 }
 
+/** Time spent per import step (ms), summed; read by the perf test through #debug. */
+export const importTimings: Record<string, number> = {}
+;(globalThis as { __rdonlyImportTimings?: unknown }).__rdonlyImportTimings = importTimings
+const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
+async function timed<T>(step: string, p: Promise<T> | T): Promise<T> {
+  const t = clock(); try { return await p } finally { importTimings[step] = (importTimings[step] ?? 0) + clock() - t }
+}
+
 /** A file to import; its bytes are read only when its turn comes, so one book is in memory at a time. */
 export interface ImportItem { name: string; read: () => Promise<Uint8Array> }
 
 export async function importFiles(input: ImportItem[], deps: ImportDeps): Promise<ImportResult[]> {
-  const out: ImportResult[] = []
-  for (const item of input) {
+  const out: ImportResult[] = new Array(input.length)
+  const claims = new Map<string, Promise<unknown>>() // the same file twice in one batch: the second waits, then sees a duplicate
+  let next = 0, done = 0
+  const one = async (item: ImportItem): Promise<ImportResult> => {
     let bytes: Uint8Array
-    try { bytes = await item.read() } catch { out.push({ fileName: item.name, status: 'error', message: 'Could not read the file' }); continue }
-    try { out.push(await importOne(item.name, bytes, deps)) } catch { out.push({ fileName: item.name, status: 'error', message: 'Something went wrong saving this book' }) }
+    try { bytes = await timed('read', item.read()) } catch { return { fileName: item.name, status: 'error', message: 'Could not read the file' } }
+    try { return await importOne(item.name, bytes, deps, claims) } catch { return { fileName: item.name, status: 'error', message: 'Something went wrong saving this book' } }
   }
+  const worker = async () => {
+    while (next < input.length) {
+      const i = next++
+      out[i] = await one(input[i])
+      deps.onProgress?.(++done, input.length, out[i])
+    }
+  }
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(deps.concurrency ?? 2, input.length)) }, worker))
   return out
 }
 
-async function importOne(name: string, bytes: Uint8Array, deps: ImportDeps): Promise<ImportResult> {
+async function importOne(name: string, bytes: Uint8Array, deps: ImportDeps, claims: Map<string, Promise<unknown>>): Promise<ImportResult> {
   const { records, files } = deps
   const now = deps.now ?? Date.now
   const format = detectFormat(name, bytes)
   if (!format) return { fileName: name, status: 'unsupported', message: 'Not an EPUB, PDF or comic file' }
   let id: string
-  try { id = await sha256Hex(bytes) } catch { return { fileName: name, status: 'error', message: 'Could not read the file' } }
+  try { id = await timed('hash', sha256Hex(bytes)) } catch { return { fileName: name, status: 'error', message: 'Could not read the file' } }
+  while (claims.has(id)) await claims.get(id)!.catch(() => {})
+  let release!: () => void
+  claims.set(id, new Promise<void>((r) => (release = r)))
+  try { return await importNew(name, bytes, deps, id, format) } finally { claims.delete(id); release() }
+}
+
+async function importNew(name: string, bytes: Uint8Array, deps: ImportDeps, id: string, format: BookFormat): Promise<ImportResult> {
+  const { records, files } = deps
+  const now = deps.now ?? Date.now
 
   const existing = await records.get<BookRecord>('books', id)
   if (existing && !existing.deleted) {
@@ -57,13 +88,13 @@ async function importOne(name: string, bytes: Uint8Array, deps: ImportDeps): Pro
   }
 
   let meta
-  try { meta = await extractMeta(format, bytes) } catch { return { fileName: name, status: 'error', message: 'The file looks damaged' } }
+  try { meta = await timed('meta', extractMeta(format, bytes)) } catch { return { fileName: name, status: 'error', message: 'The file looks damaged' } }
   let coverThumb: string | undefined
-  if (meta.cover) { try { coverThumb = await (deps.thumb ?? defaultThumb)(meta.cover) } catch { /* placeholder cover is fine */ } }
+  if (meta.cover) { try { coverThumb = await timed('thumb', (deps.thumb ?? defaultThumb)(meta.cover)) } catch { /* placeholder cover is fine */ } }
 
   let tag = defaultTag(format, meta)
   if (COMIC_FORMATS.includes(format)) {
-    try { if (looksLikeWebtoon(await (deps.pageSizes ?? defaultPageSizes)(format, bytes))) tag = 'webtoon' } catch { /* keep the default */ }
+    try { if (looksLikeWebtoon(await timed('webtoon', (deps.pageSizes ?? defaultPageSizes)(format, bytes)))) tag = 'webtoon' } catch { /* keep the default */ }
   }
   const t = now()
   const rec: BookRecord = {
@@ -74,8 +105,8 @@ async function importOne(name: string, bytes: Uint8Array, deps: ImportDeps): Pro
     ...(meta.volume !== undefined && { volume: meta.volume }), ...(coverThumb && { coverThumb }),
   }
   // File first, record second: a book never appears without its file.
-  try { await files.put(id, format, bytes) } catch { return { fileName: name, status: 'error', message: 'Not enough storage space' } }
-  try { await records.put('books', rec) } catch {
+  try { await timed('saveFile', files.put(id, format, bytes)) } catch { return { fileName: name, status: 'error', message: 'Not enough storage space' } }
+  try { await timed('saveRecord', records.put('books', rec)) } catch {
     await files.remove(id).catch(() => {})
     return { fileName: name, status: 'error', message: 'Could not save to storage' }
   }

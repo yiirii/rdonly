@@ -35,7 +35,7 @@ const EMPTY_COPY: Record<string, string> = {
 
 export function LibraryScreen() {
   const s = useLibrary(useShallow((x) => ({
-    all: x.all, progress: x.progress, collections: x.collections, items: x.items, loaded: x.loaded, busy: x.busy, missing: x.missing,
+    all: x.all, progress: x.progress, collections: x.collections, items: x.items, loaded: x.loaded, busy: x.busy, importing: x.importing, missing: x.missing,
     sort: x.sort, tab: x.tab, types: x.types, search: x.search,
   })))
   const lib = libraryStore().getState()
@@ -183,7 +183,7 @@ export function LibraryScreen() {
           </svg>
           <span className="settings-label">Settings</span>
         </motion.button>
-        {hasBooks && <ImportButton onFiles={onFiles} onFolder={onFolder} busy={s.busy} />}
+        {hasBooks && <ImportButton onFiles={onFiles} onFolder={onFolder} busy={s.busy} progress={s.importing} />}
       </header>
 
       {isEmptyLibrary && (
@@ -191,7 +191,7 @@ export function LibraryScreen() {
           <EmptyShapes />
           <h2>Your shelf is empty</h2>
           <p>Add EPUB, PDF, CBZ, CBR or CB7 files. {bridge() ? 'You can also drop them anywhere in this window.' : 'On iPhone, save files to Files first, then pick them here.'}</p>
-          <ImportButton onFiles={onFiles} onFolder={onFolder} busy={s.busy} label="Import books" />
+          <ImportButton onFiles={onFiles} onFolder={onFolder} busy={s.busy} progress={s.importing} label="Import books" />
         </motion.div>
       )}
 
