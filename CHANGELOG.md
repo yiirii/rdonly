@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.7 — 2026-11-29
+- **Sections by type on All:** Novels, Manga, Webtoons, Comics and Documents each get their own section with a heading and count. Types with no books are left out. Tap a type chip to see just that type.
+- **Choose the order:** Settings › Library › Section order. Drag a row, or use its arrows (per device).
+- Other tabs (Reading, Not started, Finished, your collections) stay one grid.
+
 ## 0.5.6 — 2026-11-29
 Settings › Reading.
 - **Tap to turn:** left back and right forward, either side goes forward (one-handed), or off (taps only show the controls).

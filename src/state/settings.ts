@@ -38,6 +38,8 @@ export interface Settings {
   librarySort: 'added' | 'read' | 'title'
   motion: 'playful' | 'calm' | 'minimal'
   hoverLift: boolean
+  /** order of the type sections on the All tab (this device) */
+  typeOrder: BookTag[]
   /** reading extras */
   tapZones: 'sides' | 'forward' | 'off'
   /** 0 (off) … 0.6: a dark veil over the page */
@@ -48,12 +50,12 @@ export interface Settings {
 }
 export type ComicModeName = 'paged-ltr' | 'paged-rtl' | 'webtoon'
 export const DEFAULT_SETTINGS: Settings = { theme: 'night', font: 'newsreader', fontSize: 100, lineHeight: 1.6, margins: 'normal', columns: true, pageTurn: 'glide', coverSize: 1, appTheme: 'dark', accent: '#7aa2f7', corners: 'soft', titleFont: 'newsreader', tagColours: { ...DEFAULT_TAG_COLOURS },
-  libraryView: 'grid', coverLabels: 'full', coverProgress: true, coverStyle: 'book', showContinue: true, startTab: 'all', lastTab: 'all', librarySort: 'added', motion: 'playful', hoverLift: true,
+  libraryView: 'grid', coverLabels: 'full', coverProgress: true, coverStyle: 'book', showContinue: true, startTab: 'all', lastTab: 'all', librarySort: 'added', motion: 'playful', hoverLift: true, typeOrder: ['novel', 'manga', 'webtoon', 'comic', 'document'],
   tapZones: 'sides', dim: 0, readingInfo: 'none', typeModes: { manga: 'paged-rtl', comic: 'paged-ltr', webtoon: 'webtoon' } }
 
 /** Settings that only make sense on this device and must never sync. */
 export const LOCAL_ONLY_SETTINGS = ['fontSize', 'pageTurn', 'columns', 'coverSize', 'haptics', 'windowBounds', 'deviceId',
-  'libraryView', 'coverLabels', 'coverProgress', 'coverStyle', 'showContinue', 'startTab', 'lastTab', 'librarySort', 'motion', 'hoverLift', 'tapZones', 'dim', 'readingInfo'] as const
+  'libraryView', 'coverLabels', 'coverProgress', 'coverStyle', 'showContinue', 'startTab', 'lastTab', 'librarySort', 'motion', 'hoverLift', 'typeOrder', 'tapZones', 'dim', 'readingInfo'] as const
 
 /** Anything unknown (older versions, other devices) falls back to the default. */
 export function normalizeSettings(raw: Partial<Record<keyof Settings, unknown>>): Partial<Settings> {
@@ -86,6 +88,7 @@ export function normalizeSettings(raw: Partial<Record<keyof Settings, unknown>>)
   ok('librarySort', oneOf('added', 'read', 'title'))
   ok('motion', oneOf('playful', 'calm', 'minimal'))
   ok('hoverLift', bool)
+  ok('typeOrder', (v) => Array.isArray(v) && v.length === 5 && [...v].sort().join() === [...DEFAULT_SETTINGS.typeOrder].sort().join())
   ok('tapZones', oneOf('sides', 'forward', 'off'))
   ok('dim', (v) => typeof v === 'number' && v >= 0 && v <= 0.6)
   ok('readingInfo', oneOf('none', 'progress', 'page'))

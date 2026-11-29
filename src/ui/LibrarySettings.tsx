@@ -1,4 +1,33 @@
+import { Reorder } from 'framer-motion'
+import type { BookTag } from '../core/tags'
 import { settingsStore, useSettings, type Settings } from '../state/settings'
+import { TAG_COLOURS } from './motion'
+
+const PLURAL: Record<BookTag, string> = { novel: 'Novels', manga: 'Manga', webtoon: 'Webtoons', comic: 'Comics', document: 'Documents' }
+
+/** Order of the type sections on All: drag a row, or use its arrows. */
+function SectionOrder() {
+  const order = useSettings((s) => s.typeOrder)
+  const set = (next: BookTag[]) => settingsStore.getState().set('typeOrder', next)
+  const move = (i: number, d: -1 | 1) => { const j = i + d; if (j < 0 || j >= order.length) return; const n = [...order]; [n[i], n[j]] = [n[j], n[i]]; set(n) }
+  return (
+    <Reorder.Group as="ol" axis="y" values={order} onReorder={set} className="section-order" aria-label="Section order">
+      {order.map((t, i) => (
+        <Reorder.Item as="li" key={t} value={t} className="section-order-item">
+          <svg className="grip" viewBox="0 0 12 16" width="10" height="14" aria-hidden="true">{[3, 8, 13].map((y) => [3, 9].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.3" fill="currentColor" />))}</svg>
+          <span className="tag-dot big" style={{ background: TAG_COLOURS[t] }} aria-hidden="true" />
+          <span className="so-name">{PLURAL[t]}</span>
+          <button type="button" className="so-arrow" aria-label={`Move ${PLURAL[t]} up`} disabled={i === 0} onClick={() => move(i, -1)}>
+            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 7.5l3-3 3 3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+          </button>
+          <button type="button" className="so-arrow" aria-label={`Move ${PLURAL[t]} down`} disabled={i === order.length - 1} onClick={() => move(i, 1)}>
+            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+          </button>
+        </Reorder.Item>
+      ))}
+    </Reorder.Group>
+  )
+}
 
 type Opt<V> = { value: V; label: string }
 function Segmented<K extends keyof Settings>({ k, label, options }: { k: K; label: string; options: Opt<Settings[K]>[] }) {
@@ -39,6 +68,9 @@ export function LibrarySettings() {
           <Segmented k="coverLabels" label="Under covers" options={[{ value: 'full', label: 'Title & details' }, { value: 'title', label: 'Title' }, { value: 'none', label: 'Nothing' }]} /></div>
         <div className="look-row"><span className="look-label">Cover style</span>
           <Segmented k="coverStyle" label="Cover style" options={[{ value: 'book', label: 'Book' }, { value: 'flat', label: 'Flat' }, { value: 'clean', label: 'Clean' }]} /></div>
+        <div className="look-row column"><span className="look-label">Section order</span>
+          <span className="dim hide-help">On the All tab each type gets its own section. Drag to choose which comes first.</span>
+          <SectionOrder /></div>
         <Switch k="coverProgress" label="Progress bars" hint="On covers, turning green when finished." />
         <Switch k="showContinue" label="Continue reading card" hint="The big card for the book you were last in." />
         <div className="look-row"><span className="look-label">Open on</span>

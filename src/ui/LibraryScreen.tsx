@@ -3,6 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { queryLibrary, type CollectionRecord } from '../library/query'
 import type { BookRecord, ImportResult } from '../library/types'
+import type { ShelfItem } from '../library/series'
+import type { BookTag } from '../core/tags'
+import { TAG_COLOURS } from './motion'
 import { requestPersistence } from '../storage/persist'
 import { bridge } from '../storage/types'
 import { libraryStore, summarize, useLibrary } from '../state/library'
@@ -35,6 +38,7 @@ const EMPTY_COPY: Record<string, string> = {
 }
 
 let startApplied = false
+const SECTION_LABELS: Record<BookTag, string> = { novel: 'Novels', manga: 'Manga', webtoon: 'Webtoons', comic: 'Comics', document: 'Documents' }
 
 export function LibraryScreen() {
   const s = useLibrary(useShallow((x) => ({
@@ -138,9 +142,22 @@ export function LibraryScreen() {
     setToast({ msg: summarize(res) || 'No images in that folder.', tone: res.some((r) => r.status === 'error' || r.status === 'unsupported') ? 'warn' : 'ok' })
   }, [lib, suggestFor])
 
+  // Covers drop in when you switch tabs (new shelves), but not on the very first paint of the library.
+  const firstPaint = useRef(true)
+  useEffect(() => { if (s.loaded) { const t = setTimeout(() => { firstPaint.current = false }, 0); return () => clearTimeout(t) } }, [s.loaded])
+  // All tab: one section per type, in the order chosen in Settings (empty types left out).
+  const typeOrder = useSettings((x) => x.typeOrder)
+  const sections = useMemo(() => {
+    if (s.tab !== 'all') return null
+    const tagOf = (it: ShelfItem) => (it.kind === 'book' ? it.book.tag : it.books[0].tag)
+    return typeOrder.map((tag) => {
+      const items = view.items.filter((it) => tagOf(it) === tag)
+      return { tag, items, count: items.reduce((n, it) => n + (it.kind === 'book' ? 1 : it.books.length), 0) }
+    }).filter((x) => x.items.length)
+  }, [s.tab, typeOrder, view.items])
   // Selection: tap/click in selection mode, Ctrl-click to add, Shift-click for a range.
   // Only books you can see: volumes tucked inside a folder never join a Shift-range on the shelf.
-  const visibleIds = useMemo(() => (folder ? folder.books : view.items.flatMap((i) => (i.kind === 'book' ? [i.book] : []))).map((b) => b.id), [folder, view.items])
+  const visibleIds = useMemo(() => (folder ? folder.books : (sections ? sections.flatMap((x) => x.items) : view.items).flatMap((i) => (i.kind === 'book' ? [i.book] : []))).map((b) => b.id), [folder, view.items, sections])
   const onSelect = useCallback((b: BookRecord, e: { shift: boolean; meta: boolean }) => {
     setSelecting(true)
     setSelected((cur) => {
@@ -177,6 +194,9 @@ export function LibraryScreen() {
     <BookCard key={b.id} book={b} index={i} progress={layout.coverProgress ? progressOf.get(b.id) : undefined} finished={layout.coverProgress && view.status.get(b.id) === 'finished'} missing={s.missing.has(b.id)}
       selecting={selecting} selected={selectedSet.has(b.id)} onSelect={onSelect} dragIds={dragIds} onActions={onActions} cols={cols} />
   )
+  const shelfItem = (it: ShelfItem, i: number) => it.kind === 'book'
+    ? card(it.book, i)
+    : <SeriesCard key={`s:${it.key}`} seriesKey={it.key} name={it.name} books={it.books} index={i} cols={cols} onActions={onSeriesActions} />
   const liveCount = s.all.filter((b) => !b.deleted).length
   const isEmptyLibrary = s.loaded && liveCount === 0
   const hasBooks = s.loaded && liveCount > 0 // nothing flips in and out while the first load runs
@@ -244,11 +264,21 @@ export function LibraryScreen() {
 
       {hasBooks && !folder && (
         view.items.length ? (
+          sections ? sections.map((sec, n) => (
+            <section key={sec.tag} className="type-section" data-testid="type-section" data-type={sec.tag} aria-label={SECTION_LABELS[sec.tag]}>
+              <h2 className="type-head">
+                <span className="tag-dot big" style={{ background: TAG_COLOURS[sec.tag] }} aria-hidden="true" />{SECTION_LABELS[sec.tag]}
+                <small>{sec.count}</small>
+              </h2>
+              <div className="shelf" ref={n === 0 ? shelfRef as never : undefined}>
+                <AnimatePresence initial={!firstPaint.current} mode="popLayout">{sec.items.map((it, i) => shelfItem(it, i))}</AnimatePresence>
+              </div>
+            </section>
+          )) : (
           <section className="shelf" aria-label="Books" ref={shelfRef}>
-            <AnimatePresence initial={false} mode="popLayout">{view.items.map((it, i) => it.kind === 'book'
-              ? card(it.book, i)
-              : <SeriesCard key={`s:${it.key}`} seriesKey={it.key} name={it.name} books={it.books} index={i} cols={cols} onActions={onSeriesActions} />)}</AnimatePresence>
+            <AnimatePresence initial={!firstPaint.current} mode="popLayout">{view.items.map((it, i) => shelfItem(it, i))}</AnimatePresence>
           </section>
+          )
         ) : s.loaded && (
           <motion.div className="no-results" data-testid="no-results" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={settle}>
             <EmptyShapes small />

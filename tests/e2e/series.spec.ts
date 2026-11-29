@@ -3,10 +3,11 @@ import { test, expect, type Page } from '@playwright/test'
 async function setSeries(page: Page, title: string, series: string, newTitle?: string) {
   await expect(page.getByTestId('import-button')).not.toContainText('Importing') // books still settling into place after an import
   const card = page.getByTestId('book-card').filter({ hasText: title })
+  await card.evaluate((el) => el.scrollIntoView({ block: 'center' })) // clear of the sticky search bar
   // wait until the cover has stopped gliding into place (books land one by one during an import)
   await expect.poll(async () => { const a = await card.boundingBox(); await page.waitForTimeout(120); const z = await card.boundingBox(); return !!a && !!z && Math.abs(a.x - z.x) + Math.abs(a.y - z.y) < 0.5 }).toBe(true)
   if (test.info().project.name === 'laptop') await card.click({ button: 'right' })
-  else { const b = (await card.boundingBox())!; await page.mouse.move(b.x + b.width / 2, b.y + 40); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up() }
+  else { const b = (await card.boundingBox())!; await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.45); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up() }
   await page.getByRole('button', { name: 'Edit details' }).click()
   if (newTitle) await page.getByLabel('Title').fill(newTitle)
   await page.getByLabel('Series').fill(series)
@@ -54,7 +55,7 @@ test('deleting a volume so only one is left turns the folder back into a book', 
   await page.getByTestId('series-card').click()
   const card = page.getByTestId('book-card').first()
   if (test.info().project.name === 'laptop') await card.click({ button: 'right' })
-  else { const b = (await card.boundingBox())!; await page.mouse.move(b.x + b.width / 2, b.y + 40); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up() }
+  else { const b = (await card.boundingBox())!; await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.45); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up() }
   await page.getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('button', { name: 'Delete book' }).click()
   // no longer a folder: you're taken back to the library on your own
