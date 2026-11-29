@@ -32,4 +32,7 @@ export async function deleteBook(records: RecordStore, files: FileStore, id: str
   for (const it of await records.list<{ id: string; bookId: string } & import('../storage/types').BaseRecord>('collectionItems')) {
     if (it.bookId === id) await records.remove('collectionItems', it.id)
   }
+  for (const bm of await records.list<{ id: string; bookId: string } & import('../storage/types').BaseRecord>('bookmarks')) {
+    if (bm.bookId === id) await records.remove('bookmarks', bm.id)
+  }
 }

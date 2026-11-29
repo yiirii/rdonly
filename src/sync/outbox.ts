@@ -2,7 +2,7 @@ import type { BaseRecord, RecordStore } from '../storage/types'
 import { wins } from './merge'
 
 /** Collections that follow you between devices. Everything else stays local. */
-export const SYNC_COLS = ['books', 'progress', 'collections', 'collectionItems', 'settings'] as const
+export const SYNC_COLS = ['books', 'progress', 'collections', 'collectionItems', 'settings', 'bookmarks'] as const
 export const OUTBOX = '_outbox'
 export interface OutboxEntry extends BaseRecord { col: string; recId: string; stamp: string }
 
