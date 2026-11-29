@@ -74,6 +74,7 @@ function onRemoteChange(cols: Set<string>) {
   reloadTimer = setTimeout(async () => {
     const cols = new Set(pendingCols); pendingCols.clear()
     if (cols.has('books')) await dropFilesOfDeletedBooks()
+    if (cols.has('bookmarks')) (await import('../library/bookmarks')).bookmarksChanged()
     const [{ libraryStore }, { settingsStore }] = await Promise.all([import('./library'), import('./settings')])
     if (cols.has('settings')) await settingsStore.getState().load()
     await libraryStore().getState().load()

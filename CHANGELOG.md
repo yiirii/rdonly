@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 — 2026-11-29
+Bookmarks.
+- **Mark a page:** tap the ribbon at the top of the reader, or press B on the laptop. It fills in whenever you're on a bookmarked page. Tap it again to remove the bookmark.
+- **Your bookmarks:** the list button next to it shows this book's bookmarks in reading order, with where each one is, how far in, and when you made it. Tap one to go there, or × to remove it.
+- Works in novels, comics, manga, webtoons and PDFs.
+- Bookmarks sync to your other device, and go away when you delete the book.
+
 ## 0.5.7 — 2026-11-29
 - **Sections by type on All:** Novels, Manga, Webtoons, Comics and Documents each get their own section with a heading and count. Types with no books are left out. Tap a type chip to see just that type.
 - **Choose the order:** Settings › Library › Section order. Drag a row, or use its arrows (per device).
