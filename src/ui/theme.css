@@ -583,3 +583,19 @@ button.link.left { margin-left: 0; justify-self: start; padding-left: 2px; }
 .hide-help.pad { margin: 0; padding: 4px 0 12px; }
 .segmented.stack { display: grid; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: 1fr; }
 .segmented.stack button { text-align: left; }
+
+/* ---------- Type sections on All ---------- */
+.type-section { margin-top: 6px; }
+.type-section + .type-section { margin-top: 22px; }
+.type-head { display: flex; align-items: center; gap: 9px; margin: 0; padding: 6px 20px 4px; font: 700 19px/1.2 var(--font-book); letter-spacing: -.01em; }
+.type-head small { font: 500 13px var(--font-ui); color: var(--text-dim); }
+.section-order { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.section-order-item { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border-radius: calc(10px * var(--rk)); background: var(--surface-2); cursor: grab; touch-action: none; user-select: none; }
+.section-order-item:active { cursor: grabbing; }
+.section-order-item .grip { color: var(--text-dim); }
+.so-name { flex: 1; font-size: 15px; }
+.so-arrow { appearance: none; border: 0; background: none; color: var(--text-dim); width: 30px; height: 30px; border-radius: 8px; cursor: pointer; display: grid; place-items: center; }
+.so-arrow:hover:not(:disabled) { background: var(--surface); color: var(--text); }
+.so-arrow:disabled { opacity: .3; cursor: default; }
+.type-section .shelf { padding-bottom: 6px; }
+.type-section:last-of-type .shelf { padding-bottom: 120px; } /* room for the selection bar and toasts at the very end */

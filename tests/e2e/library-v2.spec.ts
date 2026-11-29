@@ -66,6 +66,7 @@ test('type chips, search and sort narrow and order the grid', async ({ page }) =
   await page.getByRole('searchbox').fill('zzz')
   await expect(page.getByTestId('no-results')).toBeVisible()
   await page.getByRole('searchbox').fill('')
+  await page.getByRole('tab', { name: /Not started/ }).click() // one grid (All is split into type sections)
   await page.getByTestId('sort-button').click()
   await page.getByRole('menuitemradio', { name: 'Title A–Z' }).click()
   const titles = await page.getByTestId('book-card').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
